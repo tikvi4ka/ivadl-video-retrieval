@@ -1,0 +1,43 @@
+cat > .gitignore << 'EOF'
+# Data — never commit these
+videos/
+videos_small/
+keyframes/
+*.mp4
+*.mkv
+*.webm
+
+# Models / weights
+models/
+*.pt
+*.pth
+*.onnx
+*.bin
+
+# Embeddings / index dumps
+*.index
+*.faiss
+qdrant_storage/
+embeddings/
+
+# Metadata zips
+scenes_v3c1_200.zip
+*.zip
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Env / secrets (DRES creds, API keys)
+.env
+*.env
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
+EOF
