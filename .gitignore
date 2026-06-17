@@ -41,3 +41,6 @@ env/
 .vscode/
 .DS_Store
 EOF
+
+# Obsidian
+.obsidian/
