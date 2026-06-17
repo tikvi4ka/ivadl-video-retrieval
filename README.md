@@ -45,9 +45,9 @@ source .venv/bin/activate
 ### Install PyTorch (BEFORE requirements.txt)
 PyTorch is not in `requirements.txt` as it depends on hardware, so install whatever matches your pc: 
 - Nvidia 50- series: 
-  ```bash
-  pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
-  ```
+```bash
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+```
 - older NVIDIA GPU: 
 ```bash
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
