@@ -4,7 +4,7 @@
 
 ### Clone the repo
 ```bash
-git clone [https://github.com/tikvi4ka/ivadl-video-retrieval.git]
+git clone https://github.com/tikvi4ka/ivadl-video-retrieval.git
 cd ivadl-video-retrieval
 ```
 
