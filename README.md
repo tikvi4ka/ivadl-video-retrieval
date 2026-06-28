@@ -90,3 +90,28 @@ sudo apt install ffmpeg (Debian/Ubuntu)
 ## Database (Qdrant)
 The Qdrant vector DB is hosted on a dedicated machine and accessed over Tailscale 
 >  Connection details (Tailscale IP / port) — TODO once the server is up
+
+## GUI
+### Requirements
+- Install Flask and CORS:
+```bash
+pip install flask
+pip install flask_cors
+```
+- You need to have all videos downloaded and saved in the folder `V3C1_200`
+- Make sure you ran `data_processing.ipynb` or `data_processing.py` and have an `extracted_frames` folder with .jpg frames for every video as well as an `fps_data.json`
+- If you're on mac: turn off `Airplay Receiver` in the system settings (this can interrupt the search):
+```txt
+General -> Airdrop & Handoff -> Airplay Receiver
+```
+
+### Setup
+1. Connect to Tailscale for access to Qdrant
+2. Start the python server (this must be running for the entire duration you are using the video retrieval system):
+```bash
+python server.py
+```
+3. Open `index.html` in the browser (VSCode has some extensions that can do this)
+
+### Possible issues
+You may need to change some path names to fit your OS
