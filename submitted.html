@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Content-Based Video Retrieval System</title>
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&family=Hepta+Slab:wght@1..900&family=Koulen&family=Manrope:wght@200..800&family=Raleway:ital,wght@0,100..900;1,100..900&family=Rubik+Mono+One&family=Sulphur+Point:wght@300;400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <main class="homepage">
+        <h1> Your result has been submitted. </h1>
+        <p id="dresMessage"></p>
+        <a href="index.html" class="home-btn-link">
+                <button class="home-btn">⌂</button>
+        </a>
+    </main>
+    <script>
+    const msg = new URLSearchParams(window.location.search).get('msg');
+    if (msg) document.getElementById('dresMessage').textContent = msg;
+</script>
+</body>
+</html>

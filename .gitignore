@@ -44,3 +44,5 @@ EOF
 
 # Obsidian
 .obsidian/
+
+extracted_frames/

@@ -1,0 +1,161 @@
+"""
+Flask backend server for the Content-Based Video Retrieval System.
+
+Run with: python server.py
+Server listens on http://127.0.0.1:5000 by default.
+"""
+
+import os
+import json
+from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(dotenv_path=Path(__file__).parent / ".env", override=True)
+
+os.environ.setdefault("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
+
+from flask import Flask, jsonify, request, send_file, abort
+from flask_cors import CORS
+
+from search import search as qdrant_search
+import dres.dres_client as dres_client
+
+app = Flask(__name__)
+CORS(app)  # Allow the HTML pages to call this API
+
+# DRES session state
+_dres_token = None
+_dres_eval_id = None
+
+
+def ensure_dres_session():
+    """ Login to DRES and cache the session token and evaluation ID """
+    global _dres_token, _dres_eval_id
+    if _dres_token is None:
+        _dres_token = dres_client.login()
+        _dres_eval_id = dres_client.get_evaluation_id(_dres_token)
+    return _dres_token, _dres_eval_id
+
+
+# Routes
+# Load FPS data once at startup
+with open(Path(__file__).parent / "fps_data.json") as f:
+    FPS_DATA = json.load(f)
+
+SCENES_DIR = Path(__file__).parent / "Scenes"
+
+def get_shot_times(video_id, shot_id, fps):
+    scene_file = SCENES_DIR / f"{video_id}.mp4.scenes.txt"
+    if not scene_file.exists():
+        return 0, 0
+    with open(scene_file) as f:
+        lines = [l.strip() for l in f if l.strip()]
+    idx = shot_id - 1
+    if idx < 0 or idx >= len(lines):
+        return 0, 0
+    parts = lines[idx].split()
+    if len(parts) != 2:
+        return 0, 0
+    start_ms = int(int(parts[0]) / fps * 1000)
+    end_ms = int(int(parts[1]) / fps * 1000)
+    return start_ms, end_ms
+
+@app.route("/api/search")
+def api_search():
+    query = request.args.get("query", "").strip()
+    if not query:
+        return jsonify({"error": "Missing 'query' parameter"}), 400
+
+    limit = int(request.args.get("limit", 10))
+
+    try:
+        results = qdrant_search(query, limit=limit)
+        for r in results:
+            fps = FPS_DATA.get(r["video_id"], 25)
+            r["fps"] = fps
+            r["start_ms"], r["end_ms"] = get_shot_times(r["video_id"], r["shot_id"], fps)
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+    return jsonify({"query": query, "results": results})
+
+
+@app.route("/stream_video")
+def stream_video():
+    """ Show the video in the video display field of the GUI """
+    video_id = request.args.get("video_id")
+    video_path = Path(f"/Users/mikaauer/ivadl-video-retrieval/V3C1_200/{video_id}.mp4")
+    
+    if not video_path.is_file():
+        abort(404, description="Video file not found locally")
+        
+    return send_file(str(video_path), mimetype="video/mp4")
+
+FRAMES_DIR = Path(__file__).parent / "extracted_frames"
+
+@app.route("/frame")
+def serve_frame():
+    """ Show a frame of the 10 results in the video scroll part of the GUI """
+    video_id = request.args.get("video_id")
+    shot_id = request.args.get("shot_id")
+    frame_number = request.args.get("frame_number")
+    path = FRAMES_DIR / video_id / f"shot_{int(shot_id):03d}_f{int(frame_number):04d}.jpg"
+    if not path.is_file():
+        abort(404)
+    return send_file(str(path), mimetype="image/jpeg")
+
+@app.route("/keyframe")
+def serve_keyframe():
+    # Reconstruct the path from Windows Qdrant path so it works on mac
+    raw = request.args.get("path", "")
+    parts = Path(raw.replace("\\", "/")).parts
+    video_id = parts[-2]
+    filename = parts[-1]
+    path = FRAMES_DIR / video_id / filename
+    if not path.is_file():
+        abort(404)
+    return send_file(str(path), mimetype="image/jpeg")
+
+@app.route("/api/submit", methods=["POST"])
+def api_submit():
+    """
+    Submit a found segment to DRES
+
+    JSON body:
+        {
+            "video_id": "00001",
+            "start_ms": 5000,
+            "end_ms": 10000
+        }
+    """
+    data = request.get_json(force=True)
+    video_id = data.get("video_id")
+    start_ms = data.get("start_ms")
+    end_ms = data.get("end_ms", start_ms)
+
+    if not video_id or start_ms is None:
+        return jsonify({"error": "video_id and start_ms are required"}), 400
+
+    try:
+        token, eval_id = ensure_dres_session()
+        resp = dres_client.submit(token, eval_id, video_id, int(start_ms), int(end_ms))
+        return jsonify({
+            "status": resp.status_code,
+            "dres_response": resp.text,
+        })
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+
+@app.route("/api/dres/status")
+def api_dres_status():
+    """ Return the current DRES session state """
+    try:
+        token, eval_id = ensure_dres_session()
+        return jsonify({"logged_in": True, "eval_id": eval_id})
+    except Exception as e:
+        return jsonify({"logged_in": False, "error": str(e)}), 500
+
+
+if __name__ == "__main__":
+    app.run(host="127.0.0.1", port=5000, debug=True)

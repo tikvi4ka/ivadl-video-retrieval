@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Content-Based Video Retrieval System</title>
+    <link rel="stylesheet" href="style.css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&family=Hepta+Slab:wght@1..900&family=Koulen&family=Manrope:wght@200..800&family=Raleway:ital,wght@0,100..900;1,100..900&family=Rubik+Mono+One&family=Sulphur+Point:wght@300;400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <main class="content">
+    <div class="videoScroll">
+        <nav class="navbar">
+            <a href="index.html" class="home-btn-link">
+                <button class="home-btn">⌂</button>
+            </a>
+        </nav>
+        <div id="thumbnailStrip">
+            </div>
+    </div>
+
+    <div class="videoDisplay">
+        <h2 id="searchHeading">"Loading search results ..."</h2>
+        <div class="top-suggestion">
+                <!--<img src="" id="mainFeaturedVideo" alt="Top result keyframe" style="display:none;">-->
+                <video src="" id="mainFeaturedVideo" alt="Top result keyframe" style="display:none;" controls></video>
+                <p id="noResults" style="display:none;">No results found. Try a different query.</p>
+            </div>
+
+        
+        <div class="submission-footer">
+        <div>
+        <h3>Submission</h3>
+        <div id="submissionMeta">
+                <p><strong>Video ID:</strong> <span id="metaVideoId">–</span></p>
+                <p><strong>Shot ID:</strong> <span id="metaShotId">–</span></p>
+                <p><strong>Frame:</strong> <span id="metaFrame">–</span></p>
+                <p><strong>Start time:</strong> <span id="metaStartMs">–</span> ms</p>
+                <p><strong>End time:</strong> <span id="metaEndMs">–</span> ms</p>
+                <p><strong>Similarity score:</strong> <span id="metaScore">–</span></p>
+            </div>
+            <p id="submitStatus" style="display:none;"></p>
+        </div>
+        <button class="btn" id="submitBtn">submit.</button>
+        </div>
+        
+    </div>
+    </main>
+
+    <script src="script.js"></script>
+</body>
+</html>
