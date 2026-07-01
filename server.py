@@ -17,8 +17,9 @@ os.environ.setdefault("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
 from flask import Flask, jsonify, request, send_file, abort
 from flask_cors import CORS
 
-from search import search as qdrant_search
+from search import visual_search, text_search
 import dres.dres_client as dres_client
+
 
 app = Flask(__name__)
 CORS(app)  # Allow the HTML pages to call this API
@@ -68,17 +69,25 @@ def api_search():
 
     limit = int(request.args.get("limit", 10))
 
-    try:
-        results = qdrant_search(query, limit=limit)
+    def enrich(results):
         for r in results:
             fps = FPS_DATA.get(r["video_id"], 25)
             r["fps"] = fps
             r["start_ms"], r["end_ms"] = get_shot_times(r["video_id"], r["shot_id"], fps)
+        return results
+
+    try:
+        visual_results = enrich(visual_search(query, limit=limit))
+        text_results = enrich(text_search(query, limit=limit))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
-    return jsonify({"query": query, "results": results})
-
+    return jsonify({
+        "query": query,
+        "results": visual_results,   # old key, keeps current GUI working
+        "visual": visual_results,    # new: visual path
+        "text": text_results,        # new: description path
+    })
 
 @app.route("/stream_video")
 def stream_video():
