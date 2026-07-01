@@ -21,6 +21,7 @@ if (searchQuery) {
 
 const mainImg = document.getElementById('mainFeaturedVideo');
 const strip = document.getElementById('thumbnailStrip');
+const stripText = document.getElementById('thumbnailStripText');
 const noResults = document.getElementById('noResults');
 const metaVideoId = document.getElementById('metaVideoId');
 const metaShotId = document.getElementById('metaShotId');
@@ -81,16 +82,17 @@ function selectResult(r) {
     
 }
 
-function renderStrip(results) {
-    if (!strip) return;
-    strip.innerHTML = "";
+function renderStrip(stripEl, results) {
+    if (!stripEl) return;
+    stripEl.innerHTML = "";
 
     if (results.length === 0) {
-        strip.innerHTML = "<p class='scroll-placeholder'>No results.</p>";
+        stripEl.innerHTML = "<p class='scroll-placeholder'>No results.</p>";
         return;
     }
 
     results.forEach((r, idx) => {
+
         const img = document.createElement("img");
         img.className = "suggestedVideos";
         img.alt = `Result ${idx + 1}: video ${r.video_id}`;
@@ -100,7 +102,6 @@ function renderStrip(results) {
         img.src = frameUrl;
         img.onerror = () => {
             img.onerror = null;
-            // Replace the img with a text placeholder
             const placeholder = document.createElement("div");
             placeholder.className = "suggestedVideos thumb-placeholder";
             placeholder.textContent = `#${idx + 1} · Video ${r.video_id} · Shot ${r.shot_id}`;
@@ -111,7 +112,7 @@ function renderStrip(results) {
                 selectResult(r);
             });
             img.replaceWith(placeholder);
-    };
+        };
 
         img.addEventListener("click", () => {
             document.querySelectorAll(".suggestedVideos")
@@ -120,7 +121,7 @@ function renderStrip(results) {
             selectResult(r);
         });
 
-        strip.appendChild(img);
+        stripEl.appendChild(img);
     });
 }
 
@@ -129,19 +130,26 @@ async function runSearch(query) {
     strip.innerHTML = "<p class='scroll-placeholder'>Searching ...</p>";
 
     try {
-        const resp = await fetch(
-            `${API_BASE}/api/search?query=${encodeURIComponent(query)}&limit=10`
-        );
+        const resp = await fetch(`${API_BASE}/api/search`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ query, limit: 10 }),
+        });
         if (!resp.ok) throw new Error(`Server returned ${resp.status}`);
         const data = await resp.json();
-        const results = data.results ?? [];
 
-        renderStrip(results);
+        const visualResults = data.visual ?? data.results ?? [];
+        const textResults = data.text ?? [];
 
-        if (results.length > 0) {
-            selectResult(results[0]);
+        renderStrip(strip, visualResults);
+        if (stripText) renderStrip(stripText, textResults);
+
+        if (visualResults.length > 0) {
+            selectResult(visualResults[0]);
             const firstThumb = strip.querySelector(".suggestedVideos");
             if (firstThumb) firstThumb.classList.add("active-thumb");
+        } else if (textResults.length > 0) {
+            selectResult(textResults[0]);
         } else {
             if (mainImg) mainImg.style.display = "none";
             if (noResults) noResults.style.display = "block";

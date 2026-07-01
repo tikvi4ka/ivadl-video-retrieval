@@ -61,13 +61,15 @@ def get_shot_times(video_id, shot_id, fps):
     end_ms = int(int(parts[1]) / fps * 1000)
     return start_ms, end_ms
 
-@app.route("/api/search")
+@app.route("/api/search", methods=["POST"])
 def api_search():
-    query = request.args.get("query", "").strip()
+    data = request.get_json(force=True) or {}
+    query = data.get("query", "").strip()
+    
     if not query:
         return jsonify({"error": "Missing 'query' parameter"}), 400
 
-    limit = int(request.args.get("limit", 10))
+    limit = int(data.get("limit", 10))
 
     def enrich(results):
         for r in results:
@@ -80,13 +82,17 @@ def api_search():
         visual_results = enrich(visual_search(query, limit=limit))
         text_results = enrich(text_search(query, limit=limit))
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        #return jsonify({"error": str(e)}), 500
+        # In case of an error show details
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": str(e), "details": traceback.format_exc()}), 500
 
     return jsonify({
         "query": query,
-        "results": visual_results,   # old key, keeps current GUI working
-        "visual": visual_results,    # new: visual path
-        "text": text_results,        # new: description path
+        "results": visual_results,   
+        "visual": visual_results,    
+        "text": text_results,        
     })
 
 @app.route("/stream_video")

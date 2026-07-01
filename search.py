@@ -60,23 +60,23 @@ def _embed_query_text(query: str):
 def _representative_keyframe(video_id: str, shot_id: int):
     """
     For a text hit (which only knows video+shot), fetch one keyframe of that
-    shot from the image collection so the GUI has a frame to show for submission
+    shot from the image collection using scroll so the GUI has a frame to show.
     """
-    hits = _client.query_points(
+    records, _ = _client.scroll(
         collection_name=IMAGE_COLLECTION,
-        query=[0.0],  # dummy
-        limit=1,
-        with_payload=True,
-        query_filter=Filter(must=[
+        scroll_filter=Filter(must=[
             FieldCondition(key="video_id", match=MatchValue(value=video_id)),
             FieldCondition(key="shot_id", match=MatchValue(value=shot_id)),
         ]),
-    ).points
-    if hits:
-        p = hits[0].payload
+        limit=1,
+        with_payload=True,
+        with_vectors=False,
+    )
+    
+    if records:
+        p = records[0].payload
         return p.get("frame_number"), p.get("keyframe_path")
     return None, None
-
 
 def visual_search(query: str, limit: int = 10):
     #Search keyframe image embeddings
