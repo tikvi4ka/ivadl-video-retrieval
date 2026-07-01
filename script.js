@@ -19,6 +19,28 @@ if (searchQuery) {
     searchHeading.textContent = "No search query provided.";
 }
 
+const queryTextarea = document.getElementById('queryTextarea');
+const requeryBtn = document.getElementById('requeryBtn');
+
+if (queryTextarea && searchQuery) {
+    queryTextarea.value = decodeURIComponent(searchQuery.replace(/\+/g, ' '));
+}
+
+if (requeryBtn) {
+    requeryBtn.addEventListener('click', () => {
+        const newQuery = queryTextarea.value.trim();
+        if (!newQuery) return;
+
+        const params = new URLSearchParams(window.location.search);
+        params.set('query', newQuery);
+        window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
+
+        if (searchHeading) searchHeading.textContent = `»${newQuery}«`;
+        runSearch(newQuery);
+        sidebar.classList.remove('active');
+    });
+}
+
 const mainImg = document.getElementById('mainFeaturedVideo');
 const strip = document.getElementById('thumbnailStrip');
 const stripText = document.getElementById('thumbnailStripText');
@@ -161,9 +183,54 @@ async function runSearch(query) {
     }
 }
 
+// Load evaluations into dropdown
+const evalSelect = document.getElementById('evalSelect');
+if (evalSelect) {
+    fetch(`${API_BASE}/api/dres/evaluations`)
+        .then(r => r.json())
+        .then(data => {
+            data.evaluations.forEach(ev => {
+                const option = document.createElement('option');
+                option.value = ev.id;
+                option.textContent = ev.name;
+                evalSelect.appendChild(option);
+            });
+        })
+        .catch(err => console.error('Failed to load evaluations:', err));
+}
+
+const setStartBtn = document.getElementById('setStartBtn');
+const setEndBtn = document.getElementById('setEndBtn');
+
+function currentPlayerMs() {
+    return Math.round((mainImg?.currentTime ?? 0) * 1000);
+}
+
+
+if (setStartBtn) {
+    setStartBtn.addEventListener('click', () => {
+        if (!selectedResult) return;
+        const ms = currentPlayerMs();
+        selectedResult.start_ms = ms;
+        if (metaStartMs) metaStartMs.textContent = ms;
+    });
+}
+
+if (setEndBtn) {
+    setEndBtn.addEventListener('click', () => {
+        if (!selectedResult) return;
+        const ms = currentPlayerMs();
+        selectedResult.end_ms = ms;
+        if (metaEndMs) metaEndMs.textContent = ms;
+    });
+}
+
 if (submitBtn) {
     submitBtn.addEventListener("click", async () => {
         if (!selectedResult) return;
+
+        const evalSelectEl = document.getElementById('evalSelect');
+        const chosenEvalId = evalSelectEl ? evalSelectEl.value : null;
 
         submitBtn.disabled = true;
         submitStatus.textContent = "Submitting to DRES…";
@@ -179,20 +246,27 @@ if (submitBtn) {
             const resp = await fetch(`${API_BASE}/api/submit`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload),
+                body: JSON.stringify({
+                    ... payload,
+                    eval_id: chosenEvalId
+            }),
             });
             const data = await resp.json();
 
             if (resp.ok) {
-                const dresData = JSON.parse(data.dres_response);
+                let dresData = data.dres_response;
+                if (typeof dresData === 'string') {
+                    dresData = JSON.parse(dresData);
+                }
+                
                 console.log('DRES response:', dresData);
                 if (dresData.submission === "CORRECT") {
                     submitStatus.textContent = "Correct submission!";
                     setTimeout(() => {
-                        window.location.href = `submitted.html?msg=${encodeURIComponent(dresData.description)}`;
+                        window.location.href = `submitted.html?msg=${encodeURIComponent(dresData.description || '')}`;
                     }, 1500);
                 } else {
-                    submitStatus.textContent = `${dresData.description}`;
+                    submitStatus.textContent = `${dresData.description || 'Submission processed.'}`;
                     submitBtn.disabled = false;
                 }
             } else {

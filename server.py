@@ -114,10 +114,16 @@ def serve_frame():
     video_id = request.args.get("video_id")
     shot_id = request.args.get("shot_id")
     frame_number = request.args.get("frame_number")
-    path = FRAMES_DIR / video_id / f"shot_{int(shot_id):03d}_f{int(frame_number):04d}.jpg"
-    if not path.is_file():
-        abort(404)
-    return send_file(str(path), mimetype="image/jpeg")
+
+    if not video_id or not shot_id or not frame_number or shot_id == "null" or frame_number == "null":
+        abort(400, description="Invalid or missing parameters")
+    try:
+        path = FRAMES_DIR / video_id / f"shot_{int(shot_id):03d}_f{int(frame_number):04d}.jpg"
+        if not path.is_file():
+            abort(404)
+        return send_file(str(path), mimetype="image/jpeg")
+    except ValueError:
+        abort(400, description="Parameters must be integers")
 
 @app.route("/keyframe")
 def serve_keyframe():
@@ -130,6 +136,15 @@ def serve_keyframe():
     if not path.is_file():
         abort(404)
     return send_file(str(path), mimetype="image/jpeg")
+
+@app.route("/api/dres/evaluations")
+def api_dres_evaluations():
+    try:
+        token, _ = ensure_dres_session()
+        evals = dres_client.list_evaluations(token)
+        return jsonify({"evaluations": evals})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/api/submit", methods=["POST"])
 def api_submit():
@@ -147,12 +162,14 @@ def api_submit():
     video_id = data.get("video_id")
     start_ms = data.get("start_ms")
     end_ms = data.get("end_ms", start_ms)
+    eval_id_override = data.get("eval_id")
 
     if not video_id or start_ms is None:
         return jsonify({"error": "video_id and start_ms are required"}), 400
 
     try:
-        token, eval_id = ensure_dres_session()
+        token, default_eval_id = ensure_dres_session()
+        eval_id = eval_id_override or default_eval_id
         resp = dres_client.submit(token, eval_id, video_id, int(start_ms), int(end_ms))
         return jsonify({
             "status": resp.status_code,

@@ -11,12 +11,23 @@
     <link href="https://fonts.googleapis.com/css2?family=Aleo:ital,wght@0,100..900;1,100..900&family=Hepta+Slab:wght@1..900&family=Koulen&family=Manrope:wght@200..800&family=Raleway:ital,wght@0,100..900;1,100..900&family=Rubik+Mono+One&family=Sulphur+Point:wght@300;400;700&display=swap" rel="stylesheet">
 </head>
 <body>
+    <aside class="sidebar" id="sidebarMenu">
+        <div class="sidebar-header">
+            <button class="close-btn" id="closeSidebarBtn">✕</button>
+        </div>
+        <div class="query-editor">
+        <label for="queryTextarea"><h3>Search query</h3></label>
+        <textarea id="queryTextarea" rows="6" placeholder="Edit your query..."></textarea>
+        <button class="btn" id="requeryBtn" type="button">requery.</button>
+    </div>
+    </aside>
     <main class="content">
     <div class="videoScroll">
         <nav class="navbar">
             <a href="index.html" class="home-btn-link">
                 <button class="home-btn">⌂</button>
             </a>
+            <button class="open-btn" id="openSidebarBtn">☰</button>
         </nav>
         <div id="thumbnailStrip"></div>
         <div id="thumbnailStripText"></div>
@@ -25,29 +36,38 @@
     <div class="videoDisplay">
         <h2 id="searchHeading">"Loading search results ..."</h2>
         <div class="top-suggestion">
-                <!--<img src="" id="mainFeaturedVideo" alt="Top result keyframe" style="display:none;">-->
-                <video src="" id="mainFeaturedVideo" alt="Top result keyframe" style="display:none;" controls></video>
-                <p id="noResults" style="display:none;">No results found. Try a different query.</p>
-            </div>
+            <!--<img src="" id="mainFeaturedVideo" alt="Top result keyframe" style="display:none;">-->
+            <video src="" id="mainFeaturedVideo" alt="Top result keyframe" style="display:none;"controls></video>
+            <p id="noResults" style="display:none;">No results found. Try a different query.</p>
+        </div>
+        <div class="timeButtons">
+        </div>
 
         
         <div class="submission-footer">
-        <div>
-        <h3>Submission</h3>
-        <div id="submissionMeta">
-                <p><strong>Video ID:</strong> <span id="metaVideoId">–</span></p>
-                <p><strong>Shot ID:</strong> <span id="metaShotId">–</span></p>
-                <p><strong>Frame:</strong> <span id="metaFrame">–</span></p>
-                <p><strong>Start time:</strong> <span id="metaStartMs">–</span> ms</p>
-                <p><strong>End time:</strong> <span id="metaEndMs">–</span> ms</p>
-                <p><strong>Similarity score:</strong> <span id="metaScore">–</span></p>
+            <div>
+                <h3>Submission</h3>
+                <div id="submissionMeta">
+                    <p><strong>Video ID:</strong> <span id="metaVideoId">–</span></p>
+                    <p><strong>Shot ID:</strong> <span id="metaShotId">–</span></p>
+                    <p><strong>Frame:</strong> <span id="metaFrame">–</span></p>
+                    <p>
+                        <strong>Start time:</strong> <span id="metaStartMs">–</span> ms
+                        <button class="small-btn" id="setStartBtn" type="button" title="set current"></button>
+                    </p>
+                    <p>
+                        <strong>End time:</strong> <span id="metaEndMs">–</span> ms
+                        <button class="small-btn" id="setEndBtn" type="button" title="set current"></button>
+                    </p>
+                    <p><strong>Similarity score:</strong> <span id="metaScore">–</span></p>
+                </div>
+                <p id="submitStatus" style="display:none;"></p>
             </div>
-            <p id="submitStatus" style="display:none;"></p>
+            <div class="actionGroup">
+                <select id="evalSelect" class="eval-select"></select>
+                <button class="btn" id="submitBtn">submit.</button>
+            </div>
         </div>
-        <button class="btn" id="submitBtn">submit.</button>
-        </div>
-        
-    </div>
     </main>
 
     <script src="script.js"></script>

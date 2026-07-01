@@ -120,6 +120,28 @@ strong {
     border-style: solid;
 }
 
+.small-btn {
+    font-weight: 400;
+    color: white;
+    background-color: #00AB69;
+    border-radius: 5px;
+    border-color: transparent;
+    height: 1.2rem;
+    width: 1.2rem;
+
+    align-self: flex-end;
+}
+
+.small-btn:hover {
+    color: #00AB69;
+    background-color: white;
+    border-color: #00AB69;
+    border-width: 2px;
+    cursor: pointer;
+    border-style: solid;
+}
+
+
 .navbar {
     position: fixed;
     top: 0;
@@ -155,6 +177,54 @@ strong {
 
 .home-btn:hover {
     cursor: pointer;
+}
+
+.sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 40vw;
+    height: 100vh;
+    border-right: 1.5px solid black;
+    padding: 0vh 4vw;
+
+    z-index: 1000;
+    transform: translateX(-100%); 
+    transition: transform 0.3s ease-in-out; 
+}
+
+.sidebar.active {
+    transform: translateX(0);
+}
+
+.sidebar-header {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    height: 6em;
+}
+
+.query-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-bottom: 3vh;
+}
+
+
+.query-editor textarea {
+    font-family: "Hepta Slab", serif;
+    font-weight: 350;
+    font-size: 1rem;
+    padding: 0.6rem;
+    border-radius: 10px;
+    border: #00AB69 solid 2px;
+    resize: vertical;
+    width: 100%;
+}
+
+.query-editor .btn {
+    align-self: flex-end;
 }
 
 .close-btn {
@@ -206,6 +276,24 @@ strong {
     flex-direction: row;
     justify-content: space-between;
     align-items: flex-end;
+    width: 100%;
+}
+
+.actionGroup {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
+.eval-select {
+    font-family: "Hepta Slab", serif;
+    font-size: 0.9rem;
+    padding: 0.3rem 0.3rem;
+    border: 2px solid #00AB69;
+    border-radius: 8px;
+    background: white;
+    cursor: pointer;
 }
 
 .submit-btn-link {
