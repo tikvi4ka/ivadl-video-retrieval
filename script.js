@@ -53,6 +53,7 @@ const metaEndMs = document.getElementById('metaEndMs');
 const metaScore = document.getElementById('metaScore');
 const submitBtn = document.getElementById('submitBtn');
 const submitStatus = document.getElementById('submitStatus');
+const evalSelect = document.getElementById('evalSelect');
 
 let selectedResult = null;
 
@@ -184,36 +185,20 @@ async function suggestVqaAnswer() {
     }
 }
 
-//Task detection: poll /api/task for the SELECTED eval 
-async function updateUIForTask() {
+async function syncUIToSelectedEval() {
+    if (!evalSelect || !evalSelect.value) return;
     try {
-        const evalSel = document.getElementById('evalSelect');
-        const chosenEval = evalSel && evalSel.value ? evalSel.value : "";
-        const url = chosenEval
-            ? `${API_BASE}/api/task?eval_id=${encodeURIComponent(chosenEval)}`
-            : `${API_BASE}/api/task`;
-
-        const resp = await fetch(url);
+        const resp = await fetch(`${API_BASE}/api/task?eval_id=${encodeURIComponent(evalSelect.value)}`);
         const taskData = await resp.json();
-        const type = taskData.type; // "KIS", "VQA", or "NONE"
-
-        const vqaSection = document.getElementById('vqaSection');
         const kisSection = document.querySelector('.actionGroup');
-
-        if (type === "VQA") {
-            if (vqaSection) vqaSection.style.display = 'block';
-            if (kisSection) kisSection.style.display = 'none';
-        } else {
-            if (vqaSection) vqaSection.style.display = 'none';
-            if (kisSection) kisSection.style.display = 'block';
-        }
     } catch (err) {
-        console.error("Could not fetch task type:", err);
+        console.error("Could not sync UI to selected eval:", err);
     }
 }
 
-setInterval(updateUIForTask, 5000);
-updateUIForTask();
+if (evalSelect) {
+    evalSelect.addEventListener('change', syncUIToSelectedEval);
+}
 
 
 // Handle VQA Submission
@@ -301,7 +286,7 @@ async function runSearch(query) {
 }
 
 // Load evaluations into dropdown
-const evalSelect = document.getElementById('evalSelect');
+
 if (evalSelect) {
     fetch(`${API_BASE}/api/dres/evaluations`)
         .then(r => r.json())
@@ -312,6 +297,7 @@ if (evalSelect) {
                 option.textContent = ev.name;
                 evalSelect.appendChild(option);
             });
+            syncUIToSelectedEval();
         })
         .catch(err => console.error('Failed to load evaluations:', err));
 }
@@ -344,46 +330,63 @@ if (setEndBtn) {
 
 if (submitBtn) {
     submitBtn.addEventListener("click", async () => {
-        if (!selectedResult) return;
-
-        const evalSelectEl = document.getElementById('evalSelect');
-        const chosenEvalId = evalSelectEl ? evalSelectEl.value : null;
+        const chosenEvalId = evalSelect ? evalSelect.value : null;
+        if (!chosenEvalId) return alert("Pick an evaluation first.");
 
         submitBtn.disabled = true;
-        submitStatus.textContent = "Submitting to DRES…";
+        submitStatus.textContent = "Checking task type…";
         submitStatus.style.display = "block";
 
-        const payload = {
-            video_id: selectedResult.video_id,
-            start_ms: selectedResult.start_ms ?? 0,
-            end_ms: selectedResult.end_ms ?? selectedResult.start_ms ?? 0,
-        };
-
         try {
+            const taskResp = await fetch(`${API_BASE}/api/task?eval_id=${encodeURIComponent(chosenEvalId)}`);
+            const taskData = await taskResp.json();
+
+            let payload;
+            if (taskData.type === "VQA") {
+                const answer = vqaText.value.trim();
+                if (!answer) {
+                    submitStatus.textContent = "Type or confirm an answer first.";
+                    submitBtn.disabled = false;
+                    return;
+                }
+                payload = { text: answer, eval_id: chosenEvalId };
+            } else if (taskData.type === "KIS") {
+                if (!selectedResult) {
+                    submitStatus.textContent = "Pick a video result first.";
+                    submitBtn.disabled = false;
+                    return;
+                }
+                payload = {
+                    video_id: selectedResult.video_id,
+                    start_ms: selectedResult.start_ms ?? 0,
+                    end_ms: selectedResult.end_ms ?? selectedResult.start_ms ?? 0,
+                    eval_id: chosenEvalId,
+                };
+            } else {
+                submitStatus.textContent = `No active task on this evaluation (${taskData.type}).`;
+                submitBtn.disabled = false;
+                return;
+            }
+
+            submitStatus.textContent = "Submitting to DRES…";
             const resp = await fetch(`${API_BASE}/api/submit`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    ... payload,
-                    eval_id: chosenEvalId
-            }),
+                body: JSON.stringify(payload),
             });
             const data = await resp.json();
 
             if (resp.ok) {
                 let dresData = data.dres_response;
-                if (typeof dresData === 'string') {
-                    dresData = JSON.parse(dresData);
-                }
-                
-                console.log('DRES response:', dresData);
-                if (dresData.submission === "CORRECT") {
+                if (typeof dresData === 'string') dresData = JSON.parse(dresData);
+
+                if (dresData?.submission === "CORRECT") {
                     submitStatus.textContent = "Correct submission!";
                     setTimeout(() => {
                         window.location.href = `submitted.html?msg=${encodeURIComponent(dresData.description || '')}`;
                     }, 1500);
                 } else {
-                    submitStatus.textContent = `${dresData.description || 'Submission processed.'}`;
+                    submitStatus.textContent = dresData?.description || 'Submission processed.';
                     submitBtn.disabled = false;
                 }
             } else {
