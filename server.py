@@ -28,17 +28,49 @@ CORS(app)  # Allow the HTML pages to call this API
 
 # DRES session state
 _dres_token = None
-_dres_eval_id = None
+_active_eval_id = None   # the eval that currently has a live task
 
 
-def ensure_dres_session():
-    """ Login to DRES and cache the session token and evaluation ID """
-    global _dres_token, _dres_eval_id
+def ensure_dres_token():
+    """Login to DRES once and cache the session token."""
+    global _dres_token
     if _dres_token is None:
         _dres_token = dres_client.login()
-        _dres_eval_id = dres_client.get_evaluation_id(_dres_token)
-    return _dres_token, _dres_eval_id
+    return _dres_token
 
+
+def find_active_task(preferred_eval_id=None):
+    """
+    If preferred_eval_id is given, check ONLY that eval.
+    Otherwise scan all evals and return the first with a live task.
+    """
+    global _active_eval_id
+    token = ensure_dres_token()
+
+    if preferred_eval_id:
+        try:
+            task = dres_client.get_current_task(token, preferred_eval_id)
+            if task and task.get("type") not in (None, "NONE"):
+                _active_eval_id = preferred_eval_id
+                task["eval_id"] = preferred_eval_id
+                return preferred_eval_id, task
+        except Exception:
+            pass
+        return None, {"type": "NONE"}
+
+    evals = dres_client.list_evaluations(token)
+    for ev in evals:
+        eid = ev["id"]
+        try:
+            task = dres_client.get_current_task(token, eid)
+        except Exception:
+            continue
+        if task and task.get("type") not in (None, "NONE"):
+            _active_eval_id = eid
+            task["eval_id"] = eid
+            task["eval_name"] = ev.get("name", "")
+            return eid, task
+    return None, {"type": "NONE"}
 
 # Routes
 # Load FPS data once at startup
@@ -66,27 +98,20 @@ def get_shot_times(video_id, shot_id, fps):
 @app.route("/api/task", methods=["GET"])
 def get_task():
     try:
-        token, eval_id = ensure_dres_session()
-        task_info = dres_client.get_current_task(token, eval_id)
+        preferred = request.args.get("eval_id")   # optional
+        eid, task_info = find_active_task(preferred)
 
-        # Log the full task once for field names
-        print("=== RAW DRES TASK ===")
-        print(task_info)
-        print("=====================")
-
-        #TRY AND BEG ONE OF THESE WORKS
         question = (
-                task_info.get("question")
-                or task_info.get("description")
-                or task_info.get("name")
-                or ""
+            task_info.get("question")
+            or task_info.get("description")
+            or task_info.get("name")
+            or ""
         )
-        task_info["question"] = question  # normalize for the GUI
+        task_info["question"] = question
         return jsonify(task_info)
     except Exception:
         traceback.print_exc()
         return jsonify({"type": "NONE"}), 200
-
 
 @app.route("/api/vqa_suggest", methods=["POST"])
 def api_vqa_suggest():
@@ -186,7 +211,7 @@ def serve_keyframe():
 @app.route("/api/dres/evaluations")
 def api_dres_evaluations():
     try:
-        token, _ = ensure_dres_session()
+        token = ensure_dres_token()
         evals = dres_client.list_evaluations(token)
         return jsonify({"evaluations": evals})
     except Exception as e:
@@ -196,25 +221,26 @@ def api_dres_evaluations():
 def api_submit():
     data = request.get_json(force=True)
     eval_id_override = data.get("eval_id")
-
     try:
-        token, default_eval_id = ensure_dres_session()
-        eval_id = eval_id_override or default_eval_id
+        token = ensure_dres_token()
+        eval_id = eval_id_override or _active_eval_id
+        if eval_id is None:
+            eval_id, _ = find_active_task()
+        if eval_id is None:
+            return jsonify({"error": "No active task on any evaluation"}), 404
 
-        # Check the current task type right before submitting
         try:
             task_info = dres_client.get_current_task(token, eval_id)
         except Exception:
             return jsonify({"error": "No active task found"}), 404
 
-        task_type = task_info.get("type") # e.g., "KIS" or "VQA"
+        task_type = task_info.get("type")
 
         if task_type == "VQA":
             answer_text = data.get("text")
             if not answer_text:
                 return jsonify({"error": "VQA task requires 'text' field"}), 400
             resp = dres_client.submit_vqa(token, eval_id, answer_text)
-
         elif task_type == "KIS":
             video_id = data.get("video_id")
             start_ms = data.get("start_ms")
@@ -222,26 +248,25 @@ def api_submit():
             if not video_id or start_ms is None:
                 return jsonify({"error": "KIS task requires video_id and start_ms"}), 400
             resp = dres_client.submit(token, eval_id, video_id, int(start_ms), int(end_ms))
-
         else:
             return jsonify({"error": f"Unsupported task type: {task_type}"}), 400
 
         return jsonify({
             "status": resp.status_code,
             "dres_response": resp.text,
-            "task_type": task_type
+            "task_type": task_type,
+            "eval_id": eval_id,
         })
-
     except Exception as e:
+        traceback.print_exc()
         return jsonify({"error": str(e)}), 500
 
 
 @app.route("/api/dres/status")
 def api_dres_status():
-    """ Return the current DRES session state """
     try:
-        token, eval_id = ensure_dres_session()
-        return jsonify({"logged_in": True, "eval_id": eval_id})
+        token = ensure_dres_token()
+        return jsonify({"logged_in": True, "active_eval": _active_eval_id})
     except Exception as e:
         return jsonify({"logged_in": False, "error": str(e)}), 500
 

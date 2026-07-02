@@ -184,6 +184,37 @@ async function suggestVqaAnswer() {
     }
 }
 
+//Task detection: poll /api/task for the SELECTED eval 
+async function updateUIForTask() {
+    try {
+        const evalSel = document.getElementById('evalSelect');
+        const chosenEval = evalSel && evalSel.value ? evalSel.value : "";
+        const url = chosenEval
+            ? `${API_BASE}/api/task?eval_id=${encodeURIComponent(chosenEval)}`
+            : `${API_BASE}/api/task`;
+
+        const resp = await fetch(url);
+        const taskData = await resp.json();
+        const type = taskData.type; // "KIS", "VQA", or "NONE"
+
+        const vqaSection = document.getElementById('vqaSection');
+        const kisSection = document.querySelector('.actionGroup');
+
+        if (type === "VQA") {
+            if (vqaSection) vqaSection.style.display = 'block';
+            if (kisSection) kisSection.style.display = 'none';
+        } else {
+            if (vqaSection) vqaSection.style.display = 'none';
+            if (kisSection) kisSection.style.display = 'block';
+        }
+    } catch (err) {
+        console.error("Could not fetch task type:", err);
+    }
+}
+
+setInterval(updateUIForTask, 5000);
+updateUIForTask();
+
 
 // Handle VQA Submission
 const suggestVqaBtn = document.getElementById('suggestVqaBtn');
