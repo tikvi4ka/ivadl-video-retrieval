@@ -147,55 +147,94 @@ function renderStrip(stripEl, results) {
     });
 }
 
-// Function to update UI based on task type
+// ===== VQA: task detection + auto-suggest =====
+let currentQuestion = "";
+let lastSuggestedFor = "";
+
 async function updateUIForTask() {
     try {
         const resp = await fetch(`${API_BASE}/api/task`);
         const taskData = await resp.json();
-        const type = taskData.type; // "KIS" or "VQA"
+        const type = taskData.type; // "KIS", "VQA", or "NONE"
 
         const vqaSection = document.getElementById('vqaSection');
-        const kisSection = document.querySelector('.actionGroup'); // Assuming this is your KIS stuff
+        const kisSection = document.querySelector('.actionGroup');
+        const vqaQuestion = document.getElementById('vqaQuestion');
 
         if (type === "VQA") {
             vqaSection.style.display = 'block';
-            kisSection.style.display = 'none'; // Hide KIS submission
+            if (kisSection) kisSection.style.display = 'none';
+
+            currentQuestion = taskData.question || "";
+            if (vqaQuestion) vqaQuestion.textContent = currentQuestion || "(no question text)";
+
+            if (currentQuestion && currentQuestion !== lastSuggestedFor) {
+                lastSuggestedFor = currentQuestion;
+                suggestVqaAnswer();
+            }
         } else {
             vqaSection.style.display = 'none';
-            kisSection.style.display = 'block'; // Show KIS submission
+            if (kisSection) kisSection.style.display = 'block';
         }
     } catch (err) {
         console.error("Could not fetch task type:", err);
     }
 }
 
-// Check every 5 seconds so the UI updates automatically during the competition
+async function suggestVqaAnswer() {
+    const vqaText = document.getElementById('vqaText');
+    if (!currentQuestion || !vqaText) return;
+
+    vqaText.value = "Thinking...";
+    try {
+        const resp = await fetch(`${API_BASE}/api/vqa_suggest`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ question: currentQuestion }),
+        });
+        const data = await resp.json();
+        if (data.error) {
+            vqaText.value = "";
+            console.error("VQA suggest error:", data.error);
+        } else {
+            vqaText.value = data.answer || "";
+            console.log("VQA frames used:", data.frames_used);
+        }
+    } catch (err) {
+        vqaText.value = "";
+        console.error("VQA suggest failed:", err);
+    }
+}
+
 setInterval(updateUIForTask, 5000);
-updateUIForTask(); // Run once on load
+updateUIForTask();
 
 // Handle VQA Submission
 const submitVqaBtn = document.getElementById('submitVqaBtn');
 const vqaText = document.getElementById('vqaText');
 
+const suggestVqaBtn = document.getElementById('suggestVqaBtn');
+if (suggestVqaBtn) {
+    suggestVqaBtn.addEventListener('click', suggestVqaAnswer);
+}
+
 if (submitVqaBtn) {
     submitVqaBtn.addEventListener('click', async () => {
-        const answer = vqaText.value;
-        if (!answer) return alert("Please type an answer!");
+        const answer = vqaText.value.trim();
+        if (!answer) return alert("Please type or confirm an answer!");
 
         submitVqaBtn.disabled = true;
-        
         try {
             const resp = await fetch(`${API_BASE}/api/submit`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text: answer }) // Backend handles routing based on task
+                body: JSON.stringify({ text: answer })
             });
-            
             const data = await resp.json();
             alert("Response: " + JSON.stringify(data));
-            submitVqaBtn.disabled = false;
         } catch (err) {
             alert("Error: " + err.message);
+        } finally {
             submitVqaBtn.disabled = false;
         }
     });

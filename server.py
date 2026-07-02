@@ -9,6 +9,7 @@ import os
 import json
 from pathlib import Path
 from dotenv import load_dotenv
+from vqa import suggest_answer
 
 load_dotenv(dotenv_path=Path(__file__).parent / ".env", override=True)
 
@@ -66,11 +67,43 @@ def get_task():
     try:
         token, eval_id = ensure_dres_session()
         task_info = dres_client.get_current_task(token, eval_id)
+
+        # Log the full task once for field names
+        print("=== RAW DRES TASK ===")
+        print(task_info)
+        print("=====================")
+
+        #TRY AND BEG ONE OF THESE WORKS
+        question = (
+                task_info.get("question")
+                or task_info.get("description")
+                or task_info.get("name")
+                or ""
+        )
+        task_info["question"] = question  # normalize for the GUI
         return jsonify(task_info)
-    except:
-        return jsonify({"type": "NONE"}), 200 # Return NONE if no task active
-    
-    
+    except Exception:
+        return jsonify({"type": "NONE"}), 200
+
+
+@app.route("/api/vqa_suggest", methods=["POST"])
+def api_vqa_suggest():
+
+    #Take the VQA question, run search + vision model, return a SUGGESTED answer then we confirm if we want it
+    data = request.get_json(force=True) or {}
+    question = (data.get("question") or "").strip()
+    if not question:
+        return jsonify({"error": "Missing 'question'"}), 400
+
+    try:
+        result = suggest_answer(question)
+        return jsonify(result)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        return jsonify({"error": str(e)}), 500
+
+
 @app.route("/api/search", methods=["POST"])
 def api_search():
     data = request.get_json(force=True) or {}
