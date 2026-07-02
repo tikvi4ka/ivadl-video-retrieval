@@ -42,6 +42,7 @@ def login():
 
     return session_token
 
+
 def list_evaluations(session_token):
     """
     Returns the list of currently running evaluations.
@@ -61,11 +62,11 @@ def list_evaluations(session_token):
 
     return evaluations
 
+
 def get_evaluation_id(session_token, name_contains="IVADL"):
-    """
-    Find the evaluation whose name contains the given text (default 'IVADL')
-    and return its id. This is the evaluationId to submit to.
-    """
+
+    #find the eval to submit to
+
     evals = list_evaluations(session_token)
     for ev in evals:
         if name_contains.lower() in ev["name"].lower():
@@ -73,22 +74,42 @@ def get_evaluation_id(session_token, name_contains="IVADL"):
             return ev["id"]
     raise RuntimeError(f"No evaluation found containing '{name_contains}'")
 
+
 def get_current_task(session_token, evaluation_id):
     """
-    Fetches the currently active task for the given evaluation.
+    get info about the currently active task for the given evaluation
+    Returns fields: name, taskGroup, taskType, duration
     """
-    url = f"{BASE_URL}/api/v2/client/task/{evaluation_id}"
+    url = f"{BASE_URL}/api/v2/client/evaluation/currentTask/{evaluation_id}"
     params = {"session": session_token}
-    
+
     response = requests.get(url, params=params)
+
+    # No active task -> DRES returns 404 or empty. Treat that as NONE.
+    if response.status_code == 404 or not response.text.strip():
+        return {"type": "NONE"}
+
     response.raise_for_status()
-    
-    return response.json()
+
+    try:
+        data = response.json()
+    except Exception:
+        return {"type": "NONE"}
+
+    # Normalize a "type" field the GUI can read (KIS vs VQA)
+    task_group = (data.get("taskGroup") or "").upper()
+    task_type_raw = (data.get("taskType") or "")
+    if "VQA" in task_group or "Question" in task_type_raw:
+        data["type"] = "VQA"
+    else:
+        data["type"] = "KIS"
+
+    return data
 
 
 def submit(session_token, evaluation_id, video_id, start_ms, end_ms=None):
     """
-    Submit an answer to DRES for a Known-Item Search task.
+    Submit an answer to DRES for KIS
 
     video_id : the video filename WITHOUT extension
     start_ms : start time of the found segment, in milliseconds
@@ -100,15 +121,15 @@ def submit(session_token, evaluation_id, video_id, start_ms, end_ms=None):
     url = f"{BASE_URL}/api/v2/submit/{evaluation_id}"
     params = {"session": session_token}
 
-    #  a single answer set with one answer.
+    #  a single answer set with one answer
     body = {
         "answerSets": [
             {
                 "answers": [
                     {
-                        "mediaItemName": video_id,       # filename without extension
-                        "start": start_ms,                # ms
-                        "end": end_ms,                    # ms
+                        "mediaItemName": video_id,  # filename without extension
+                        "start": start_ms,  # ms
+                        "end": end_ms,  # ms
                     }
                 ]
             }
@@ -122,6 +143,7 @@ def submit(session_token, evaluation_id, video_id, start_ms, end_ms=None):
     print("Response:", response.text)
 
     return response
+
 
 def submit_vqa(session_token, evaluation_id, answer_text):
     """

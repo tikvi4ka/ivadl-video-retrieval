@@ -147,7 +147,7 @@ function renderStrip(stripEl, results) {
     });
 }
 
-// ===== VQA: task detection + auto-suggest =====
+// VQA: task detection and suggest
 let currentQuestion = "";
 let lastSuggestedFor = "";
 
@@ -159,21 +159,12 @@ async function updateUIForTask() {
 
         const vqaSection = document.getElementById('vqaSection');
         const kisSection = document.querySelector('.actionGroup');
-        const vqaQuestion = document.getElementById('vqaQuestion');
 
         if (type === "VQA") {
-            vqaSection.style.display = 'block';
+            if (vqaSection) vqaSection.style.display = 'block';
             if (kisSection) kisSection.style.display = 'none';
-
-            currentQuestion = taskData.question || "";
-            if (vqaQuestion) vqaQuestion.textContent = currentQuestion || "(no question text)";
-
-            if (currentQuestion && currentQuestion !== lastSuggestedFor) {
-                lastSuggestedFor = currentQuestion;
-                suggestVqaAnswer();
-            }
         } else {
-            vqaSection.style.display = 'none';
+            if (vqaSection) vqaSection.style.display = 'none';
             if (kisSection) kisSection.style.display = 'block';
         }
     } catch (err) {
@@ -182,20 +173,28 @@ async function updateUIForTask() {
 }
 
 async function suggestVqaAnswer() {
+    const questionInput = document.getElementById('vqaQuestionInput');
     const vqaText = document.getElementById('vqaText');
-    if (!currentQuestion || !vqaText) return;
+    if (!questionInput || !vqaText) return;
+
+    const question = questionInput.value.trim();
+    if (!question) {
+        alert("Paste the question from the DRES screen first!");
+        return;
+    }
 
     vqaText.value = "Thinking...";
     try {
         const resp = await fetch(`${API_BASE}/api/vqa_suggest`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ question: currentQuestion }),
+            body: JSON.stringify({ question }),
         });
         const data = await resp.json();
         if (data.error) {
             vqaText.value = "";
             console.error("VQA suggest error:", data.error);
+            alert("Suggest failed: " + data.error);
         } else {
             vqaText.value = data.answer || "";
             console.log("VQA frames used:", data.frames_used);
@@ -210,14 +209,13 @@ setInterval(updateUIForTask, 5000);
 updateUIForTask();
 
 // Handle VQA Submission
-const submitVqaBtn = document.getElementById('submitVqaBtn');
-const vqaText = document.getElementById('vqaText');
-
 const suggestVqaBtn = document.getElementById('suggestVqaBtn');
 if (suggestVqaBtn) {
     suggestVqaBtn.addEventListener('click', suggestVqaAnswer);
 }
 
+const submitVqaBtn = document.getElementById('submitVqaBtn');
+const vqaText = document.getElementById('vqaText');
 if (submitVqaBtn) {
     submitVqaBtn.addEventListener('click', async () => {
         const answer = vqaText.value.trim();
