@@ -147,30 +147,9 @@ function renderStrip(stripEl, results) {
     });
 }
 
-// VQA: task detection and suggest
 let currentQuestion = "";
 let lastSuggestedFor = "";
 
-async function updateUIForTask() {
-    try {
-        const resp = await fetch(`${API_BASE}/api/task`);
-        const taskData = await resp.json();
-        const type = taskData.type; // "KIS", "VQA", or "NONE"
-
-        const vqaSection = document.getElementById('vqaSection');
-        const kisSection = document.querySelector('.actionGroup');
-
-        if (type === "VQA") {
-            if (vqaSection) vqaSection.style.display = 'block';
-            if (kisSection) kisSection.style.display = 'none';
-        } else {
-            if (vqaSection) vqaSection.style.display = 'none';
-            if (kisSection) kisSection.style.display = 'block';
-        }
-    } catch (err) {
-        console.error("Could not fetch task type:", err);
-    }
-}
 
 async function suggestVqaAnswer() {
     const questionInput = document.getElementById('vqaQuestionInput');
@@ -183,7 +162,7 @@ async function suggestVqaAnswer() {
         return;
     }
 
-    vqaText.value = "Thinking...";
+    vqaText.value = "Thinking ...";
     try {
         const resp = await fetch(`${API_BASE}/api/vqa_suggest`, {
             method: "POST",
@@ -205,8 +184,6 @@ async function suggestVqaAnswer() {
     }
 }
 
-setInterval(updateUIForTask, 5000);
-updateUIForTask();
 
 // Handle VQA Submission
 const suggestVqaBtn = document.getElementById('suggestVqaBtn');
@@ -221,15 +198,33 @@ if (submitVqaBtn) {
         const answer = vqaText.value.trim();
         if (!answer) return alert("Please type or confirm an answer!");
 
+        const evalSelectEl = document.getElementById('evalSelect');
+        const chosenEvalId = evalSelectEl ? evalSelectEl.value : null;
+
         submitVqaBtn.disabled = true;
         try {
             const resp = await fetch(`${API_BASE}/api/submit`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ text: answer })
+                body: JSON.stringify({ text: answer, eval_id: chosenEvalId })
             });
             const data = await resp.json();
-            alert("Response: " + JSON.stringify(data));
+
+            if (resp.ok) {
+                let dresData = data.dres_response;
+                if (typeof dresData === 'string') {
+                    dresData = JSON.parse(dresData);
+                }
+
+                if (dresData && dresData.submission === "CORRECT") {
+                    alert("Correct VQA submission!");
+                    window.location.href = `submitted.html?msg=${encodeURIComponent(dresData.description || 'VQA Answer Accepted')}`;
+                } else {
+                    alert("Response: " + (dresData?.description || JSON.stringify(data)));
+                }
+            } else {
+                alert("Submission failed: " + (data.error || resp.status));
+            }
         } catch (err) {
             alert("Error: " + err.message);
         } finally {

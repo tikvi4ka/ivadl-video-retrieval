@@ -15,10 +15,15 @@
         <div class="sidebar-header">
             <button class="close-btn" id="closeSidebarBtn">✕</button>
         </div>
-        <div class="query-editor">
+        <div class="editors">
         <label for="queryTextarea"><h3>Search query</h3></label>
         <textarea id="queryTextarea" rows="6" placeholder="Edit your query..."></textarea>
         <button class="btn" id="requeryBtn" type="button">requery.</button>
+        <h3>VQA Section</h3>
+        <textarea id="vqaQuestionInput" rows="2" placeholder="Paste the question from the DRES screenhere ..."></textarea>
+        <button class="btn" id="suggestVqaBtn" type="button">Suggest answer.</button>
+        <textarea id="vqaText" rows="2" placeholder="Answer (auto-filled, editable) ..."></textarea>
+        <button class="btn" id="submitVqaBtn" type="button">Submit.</button>
     </div>
     </aside>
     <main class="content">
@@ -67,14 +72,6 @@
                 <select id="evalSelect" class="eval-select"></select>
                 <button class="btn" id="submitBtn">submit.</button>
             </div>
-            <!-- VQA Input Section (hidden by default) -->
-                <div id="vqaSection" style="display:none; margin-top: 15px; border-top: 1px solid #ccc; padding-top: 10px;">
-                    <h3>VQA Answer</h3>
-                    <textarea id="vqaQuestionInput" rows="2" placeholder="Paste the question from the DRES screen here..."></textarea>
-                    <button class="btn" id="suggestVqaBtn" type="button">Suggest answer</button>
-                    <textarea id="vqaText" rows="2" placeholder="Answer (auto-filled, editable)..."></textarea>
-<button class="btn" id="submitVqaBtn" type="button">Submit VQA Answer</button>
-                </div>
         </div>
     </main>
 
