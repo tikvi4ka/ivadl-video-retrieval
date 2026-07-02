@@ -73,6 +73,18 @@ def get_evaluation_id(session_token, name_contains="IVADL"):
             return ev["id"]
     raise RuntimeError(f"No evaluation found containing '{name_contains}'")
 
+def get_current_task(session_token, evaluation_id):
+    """
+    Fetches the currently active task for the given evaluation.
+    """
+    url = f"{BASE_URL}/api/v2/client/task/{evaluation_id}"
+    params = {"session": session_token}
+    
+    response = requests.get(url, params=params)
+    response.raise_for_status()
+    
+    return response.json()
+
 
 def submit(session_token, evaluation_id, video_id, start_ms, end_ms=None):
     """
@@ -109,6 +121,30 @@ def submit(session_token, evaluation_id, video_id, start_ms, end_ms=None):
     print("Status code:", response.status_code)
     print("Response:", response.text)
 
+    return response
+
+def submit_vqa(session_token, evaluation_id, answer_text):
+    """
+    Submit an answer to DRES for a VQA task.
+    """
+    url = f"{BASE_URL}/api/v2/submit/{evaluation_id}"
+    params = {"session": session_token}
+
+    # VQA uses a "text" based answer format
+    body = {
+        "answerSets": [
+            {
+                "answers": [
+                    {
+                        "text": answer_text
+                    }
+                ]
+            }
+        ]
+    }
+
+    print(f"\nSubmitting VQA answer to {url}")
+    response = requests.post(url, params=params, json=body)
     return response
 
 

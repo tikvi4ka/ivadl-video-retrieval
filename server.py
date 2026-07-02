@@ -61,6 +61,16 @@ def get_shot_times(video_id, shot_id, fps):
     end_ms = int(int(parts[1]) / fps * 1000)
     return start_ms, end_ms
 
+@app.route("/api/task", methods=["GET"])
+def get_task():
+    try:
+        token, eval_id = ensure_dres_session()
+        task_info = dres_client.get_current_task(token, eval_id)
+        return jsonify(task_info)
+    except:
+        return jsonify({"type": "NONE"}), 200 # Return NONE if no task active
+    
+    
 @app.route("/api/search", methods=["POST"])
 def api_search():
     data = request.get_json(force=True) or {}
@@ -95,18 +105,19 @@ def api_search():
         "text": text_results,        
     })
 
+VIDEO_DIR = Path(os.getenv("VIDEO_DIR", Path(__file__).parent / "V3C1_200"))
 @app.route("/stream_video")
 def stream_video():
     """ Show the video in the video display field of the GUI """
     video_id = request.args.get("video_id")
-    video_path = Path(f"/Users/mikaauer/ivadl-video-retrieval/V3C1_200/{video_id}.mp4")
+    video_path = VIDEO_DIR / f"{video_id}.mp4"
     
     if not video_path.is_file():
         abort(404, description="Video file not found locally")
         
     return send_file(str(video_path), mimetype="video/mp4")
 
-FRAMES_DIR = Path(__file__).parent / "extracted_frames"
+FRAMES_DIR = FRAMES_DIR = Path(os.getenv("FRAMES_DIR", Path(__file__).parent / "extracted_frames"))
 
 @app.route("/frame")
 def serve_frame():
@@ -148,33 +159,44 @@ def api_dres_evaluations():
 
 @app.route("/api/submit", methods=["POST"])
 def api_submit():
-    """
-    Submit a found segment to DRES
-
-    JSON body:
-        {
-            "video_id": "00001",
-            "start_ms": 5000,
-            "end_ms": 10000
-        }
-    """
     data = request.get_json(force=True)
-    video_id = data.get("video_id")
-    start_ms = data.get("start_ms")
-    end_ms = data.get("end_ms", start_ms)
     eval_id_override = data.get("eval_id")
-
-    if not video_id or start_ms is None:
-        return jsonify({"error": "video_id and start_ms are required"}), 400
 
     try:
         token, default_eval_id = ensure_dres_session()
         eval_id = eval_id_override or default_eval_id
-        resp = dres_client.submit(token, eval_id, video_id, int(start_ms), int(end_ms))
+        
+        # Check the current task type right before submitting
+        try:
+            task_info = dres_client.get_current_task(token, eval_id)
+        except Exception:
+            return jsonify({"error": "No active task found"}), 404
+        
+        task_type = task_info.get("type") # e.g., "KIS" or "VQA"
+
+        if task_type == "VQA":
+            answer_text = data.get("text")
+            if not answer_text:
+                return jsonify({"error": "VQA task requires 'text' field"}), 400
+            resp = dres_client.submit_vqa(token, eval_id, answer_text)
+            
+        elif task_type == "KIS":
+            video_id = data.get("video_id")
+            start_ms = data.get("start_ms")
+            end_ms = data.get("end_ms", start_ms)
+            if not video_id or start_ms is None:
+                return jsonify({"error": "KIS task requires video_id and start_ms"}), 400
+            resp = dres_client.submit(token, eval_id, video_id, int(start_ms), int(end_ms))
+            
+        else:
+            return jsonify({"error": f"Unsupported task type: {task_type}"}), 400
+
         return jsonify({
             "status": resp.status_code,
             "dres_response": resp.text,
+            "task_type": task_type
         })
+        
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 

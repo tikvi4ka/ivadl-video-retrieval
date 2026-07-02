@@ -147,6 +147,60 @@ function renderStrip(stripEl, results) {
     });
 }
 
+// Function to update UI based on task type
+async function updateUIForTask() {
+    try {
+        const resp = await fetch(`${API_BASE}/api/task`);
+        const taskData = await resp.json();
+        const type = taskData.type; // "KIS" or "VQA"
+
+        const vqaSection = document.getElementById('vqaSection');
+        const kisSection = document.querySelector('.actionGroup'); // Assuming this is your KIS stuff
+
+        if (type === "VQA") {
+            vqaSection.style.display = 'block';
+            kisSection.style.display = 'none'; // Hide KIS submission
+        } else {
+            vqaSection.style.display = 'none';
+            kisSection.style.display = 'block'; // Show KIS submission
+        }
+    } catch (err) {
+        console.error("Could not fetch task type:", err);
+    }
+}
+
+// Check every 5 seconds so the UI updates automatically during the competition
+setInterval(updateUIForTask, 5000);
+updateUIForTask(); // Run once on load
+
+// Handle VQA Submission
+const submitVqaBtn = document.getElementById('submitVqaBtn');
+const vqaText = document.getElementById('vqaText');
+
+if (submitVqaBtn) {
+    submitVqaBtn.addEventListener('click', async () => {
+        const answer = vqaText.value;
+        if (!answer) return alert("Please type an answer!");
+
+        submitVqaBtn.disabled = true;
+        
+        try {
+            const resp = await fetch(`${API_BASE}/api/submit`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text: answer }) // Backend handles routing based on task
+            });
+            
+            const data = await resp.json();
+            alert("Response: " + JSON.stringify(data));
+            submitVqaBtn.disabled = false;
+        } catch (err) {
+            alert("Error: " + err.message);
+            submitVqaBtn.disabled = false;
+        }
+    });
+}
+
 async function runSearch(query) {
     if (!strip) return;
     strip.innerHTML = "<p class='scroll-placeholder'>Searching ...</p>";
