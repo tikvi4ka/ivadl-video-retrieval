@@ -26,7 +26,7 @@ MAX_FRAMES = int(os.getenv("VQA_MAX_FRAMES", "6"))
 
 
 def _frame_path(result):
-    """Locate the keyframe jpg for a search result on disk."""
+    #Locate the keyframe jpg for a search result on disk
     vid = result["video_id"]
     shot = int(result["shot_id"])
     frame = result.get("frame_number")
@@ -37,7 +37,7 @@ def _frame_path(result):
 
 
 def _collect_frames(question, k):
-    """Run search on the question and gather up to k unique keyframe paths."""
+    #Run search on the question and get k frames
     results = visual_search(question, limit=k)
     # top up with text-search hits if visual didn't fill k
     if len(results) < k:
@@ -60,10 +60,8 @@ def _encode(path):
 
 
 def suggest_answer(question):
-    """
-    Return a dict:
-        { "answer": str, "frames_used": [ {video_id, shot_id, path}, ... ] }
-    """
+    # { "answer": str, "frames_used": [ {video_id, shot_id, path}, ... ] }
+
     from anthropic import Anthropic
 
     client = Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"])
