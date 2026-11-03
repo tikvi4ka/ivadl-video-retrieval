@@ -5,7 +5,7 @@ import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(dotenv_path=Path(__file__).parent / '.env', override=True)
+load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / '.env', override=True)
 
 FFMPEG_PATH      = os.getenv("FFMPEG_PATH")
 VIDEO_ZIP        = os.getenv("VIDEO_DIR")          

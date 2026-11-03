@@ -6,13 +6,11 @@ Search for a shot by describing it in natural language. The Flask API runs two s
 
 | Path | Purpose |
 | --- | --- |
-| `server.py`, `search.py` | Flask routes and retrieval |
-| `index.html`, `results.html`, `submitted.html`, `script.js`, `style.css` | Original browser interface |
-| `backend/create_collection.py`, `embed_keyframes.py`, `embed_text_metadata.py` | Initial collection creation and indexing |
+| `backend/` | Flask routes, retrieval, DRES and optional visual question answering |
+| `frontend/` | Original browser interface |
+| `processing/` | Scene detection, keyframe extraction, captioning, transcoding and indexing |
 | `Scenes/`, `fps_data.json`, `text_metadata.jsonl` | Scene boundaries, frame rates and descriptions |
-| `sceneSegmenter.py`, `data_processing.ipynb`, `TextMetadataCreation/`, `transcoding.py` | Offline media preparation |
-| `reembed_resegmented.py` | Replace embeddings for resegmented videos in an existing index |
-| `dres/`, `vqa.py` | Competition submissions and optional visual question answering |
+| `server.py` | Entry point for starting the Flask backend from the repository root |
 
 ## Run on one laptop
 
@@ -31,7 +29,7 @@ Start in a full checkout of the repository. Use Python 3.12. If you have the wor
    ```
 
    On Windows PowerShell, create it with `py -3.12 -m venv .venv` and activate with `.\.venv\Scripts\Activate.ps1`. Use the [PyTorch installer](https://pytorch.org/get-started/locally/) to select a build matching the host if you need CUDA. The search uses CUDA when available and CPU otherwise. First startup needs access to Hugging Face to download the models if they are absent from the local cache.
-4. Start the backend with `python server.py`. In a second terminal from the repository root, start the frontend with `python -m http.server 8080 --bind 127.0.0.1`, then open `http://127.0.0.1:8080`. The original JavaScript sends requests to `http://localhost:5000`. If Flask reports port 5000 in use on macOS, check whether AirPlay Receiver is using it.
+4. Start the backend with `python server.py`. In a second terminal from the repository root, start the frontend with `python -m http.server 8080 --bind 127.0.0.1 --directory frontend`, then open `http://127.0.0.1:8080`. The original JavaScript sends requests to `http://localhost:5000`. If Flask reports port 5000 in use on macOS, check whether AirPlay Receiver is using it.
 5. Search for a known scene. Check that both rankings load, the thumbnails show, and clicking a result plays the expected shot. Competition features use DRES credentials. To use optional visual question answering, install `anthropic` and set `ANTHROPIC_API_KEY` and a vision model available to your account.
 
 ### Rebuild only if the collections are missing
@@ -41,12 +39,35 @@ For a new, empty Qdrant instance, install Docker and run the following. If the p
 ```sh
 docker run -d --name retrieval-qdrant -p 127.0.0.1:6333:6333 \
   -v retrieval-qdrant-data:/qdrant/storage qdrant/qdrant
-python backend/create_collection.py
-python embed_keyframes.py
-python embed_text_metadata.py
+python processing/create_collection.py
+python processing/embed_keyframes.py
+python processing/embed_text_metadata.py
 ```
 
-The indexing commands require extracted frames and the shot descriptions. The extraction notebook currently contains machine-specific paths for the video archive, scenes, output directory and FFmpeg. Check those settings before running it. For fresh clips, generate new scene boundaries, FPS metadata, extracted frames and descriptions, then index into a separate pair of collections. Check the offline scripts' input paths and install their additional tools as needed. FFmpeg is required for extraction/transcoding, PySceneDetect for scene detection, and Ollama for generating descriptions with the existing script.
+The indexing commands require extracted frames and shot descriptions.
+
+### Prepare keyframes from MP4s
+
+Unpack the videos first. Use a directory containing only the MP4s you want to
+process. The scenes directory must contain a matching file such as
+`36815.mp4.scenes.txt` for `36815.mp4`, with one pair of zero-based,
+inclusive frame numbers per line.
+
+```sh
+python processing/data_processing.py --videos V3C1_200 --scenes Scenes --output extracted_frames
+```
+
+For IACC.3, pass your new video, scene and output directories. The script
+samples the same three positions per shot as the old notebook and writes
+`<video-id>/shot_<shot-id>_f<frame>.jpg` for the existing indexers. Use
+a fresh output directory when changing scene boundaries. Set both
+`FRAMES_DIR` and `KEYFRAME_DIR` to that output before indexing.
+
+For new footage, generate matching scene boundaries and FPS metadata, then
+create shot descriptions and index into separate Qdrant collections. The
+existing scene detection and description scripts still need their input paths
+set for the new dataset. PySceneDetect is used for scene detection, Ollama
+for description generation, and FFmpeg for optional transcoding.
 
 ### When to use Tailscale
 
