@@ -48,7 +48,8 @@ def _embed_query_visual(query: str):
                         padding="max_length").to(device)
     feats = _siglip.get_text_features(**inputs)
     if not torch.is_tensor(feats):
-        feats = getattr(feats, "text_embeds", None) or feats.pooler_output
+        embeddings = getattr(feats, "text_embeds", None)
+        feats = embeddings if embeddings is not None else feats.pooler_output
     feats = feats / feats.norm(p=2, dim=-1, keepdim=True)
     return feats[0].cpu().tolist()
 

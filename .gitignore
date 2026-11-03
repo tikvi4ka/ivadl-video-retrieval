@@ -1,4 +1,3 @@
-cat > .gitignore << 'EOF'
 # Data — never commit these
 videos/
 videos_small/
@@ -40,9 +39,9 @@ env/
 .idea/
 .vscode/
 .DS_Store
-EOF
 
 # Obsidian
 .obsidian/
 
 extracted_frames/
+V3C1_200/

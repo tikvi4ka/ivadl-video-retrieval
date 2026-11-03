@@ -6,15 +6,19 @@ Vector config is set for SigLIP so400m-patch14-384 (1152-dim).
 To switch to base SigLIP (768-dim), change VECTOR_SIZE below.
 """
 
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PayloadSchemaType
 
 # Config
 
-QDRANT_URL = "http://127.0.0.1:6333"      # on the host
-# QDRANT_URL = "http://100.76.23.58:6333" # if ur not the host
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
-COLLECTION_NAME = "v3c_keyframes"
+QDRANT_URL = os.getenv("QDRANT_URL", "http://127.0.0.1:6333")
+COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "v3c_keyframes")
 
 # SigLIP so400m-patch14-384 -> 1152,  Base SigLIP -> 768, CLIP ViT-L/14 -> 768
 VECTOR_SIZE = 1152

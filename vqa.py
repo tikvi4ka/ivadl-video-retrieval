@@ -20,7 +20,7 @@ from search import visual_search, text_search
 
 load_dotenv()
 
-FRAMES_DIR = Path(os.getenv("FRAMES_DIR", "extracted_frames"))
+FRAMES_DIR = Path(os.getenv("FRAMES_DIR", Path(__file__).resolve().parent / "extracted_frames"))
 VQA_MODEL = os.getenv("VQA_MODEL", "claude-3-5-sonnet-20241022")
 MAX_FRAMES = int(os.getenv("VQA_MAX_FRAMES", "6"))
 

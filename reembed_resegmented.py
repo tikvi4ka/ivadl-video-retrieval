@@ -61,7 +61,8 @@ def embed_images(model, processor, paths):
     inputs = processor(images=imgs, return_tensors="pt").to(device)
     feats = model.get_image_features(**inputs)
     if not torch.is_tensor(feats):
-        feats = getattr(feats, "image_embeds", None) or feats.pooler_output
+        embeddings = getattr(feats, "image_embeds", None)
+        feats = embeddings if embeddings is not None else feats.pooler_output
     feats = feats / feats.norm(p=2, dim=-1, keepdim=True)
     return feats.cpu().tolist()
 

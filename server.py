@@ -10,9 +10,8 @@ import json
 import traceback
 from pathlib import Path
 from dotenv import load_dotenv
-from vqa import suggest_answer
-
-load_dotenv(dotenv_path=Path(__file__).parent / ".env", override=True)
+PROJECT_DIR = Path(__file__).resolve().parent
+load_dotenv(dotenv_path=PROJECT_DIR / ".env", override=True)
 
 os.environ.setdefault("HF_HOME", os.path.expanduser("~/.cache/huggingface"))
 
@@ -20,6 +19,7 @@ from flask import Flask, jsonify, request, send_file, abort
 from flask_cors import CORS
 
 from search import visual_search, text_search
+from vqa import suggest_answer
 import dres.dres_client as dres_client
 
 
@@ -74,10 +74,10 @@ def find_active_task(preferred_eval_id=None):
 
 # Routes
 # Load FPS data once at startup
-with open(Path(__file__).parent / "fps_data.json") as f:
+with open(PROJECT_DIR / "fps_data.json") as f:
     FPS_DATA = json.load(f)
 
-SCENES_DIR = Path(__file__).parent / "Scenes"
+SCENES_DIR = Path(os.getenv("SCENES_DIR", PROJECT_DIR / "Scenes"))
 
 def get_shot_times(video_id, shot_id, fps):
     scene_file = SCENES_DIR / f"{video_id}.mp4.scenes.txt"
@@ -165,7 +165,7 @@ def api_search():
         "text": text_results,
     })
 
-VIDEO_DIR = Path(os.getenv("VIDEO_DIR", Path(__file__).parent / "V3C1_200"))
+VIDEO_DIR = Path(os.getenv("VIDEO_DIR", PROJECT_DIR / "V3C1_200"))
 @app.route("/stream_video")
 def stream_video():
     """ Show the video in the video display field of the GUI """
@@ -177,7 +177,7 @@ def stream_video():
 
     return send_file(str(video_path), mimetype="video/mp4")
 
-FRAMES_DIR = FRAMES_DIR = Path(os.getenv("FRAMES_DIR", Path(__file__).parent / "extracted_frames"))
+FRAMES_DIR = Path(os.getenv("FRAMES_DIR", PROJECT_DIR / "extracted_frames"))
 
 @app.route("/frame")
 def serve_frame():
