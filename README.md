@@ -16,7 +16,7 @@ Search for a shot by describing it in natural language. The Flask API runs two s
 
 Start in a full checkout of the repository. Use Python 3.12. If you have the working presentation environment, reuse its Qdrant server and Python environment when possible.
 
-1. Copy `.env.example` to `.env`. Set `VIDEO_DIR` to the folder containing files such as `00001.mp4` and `FRAMES_DIR` to the folder containing files such as `00001/shot_001_f0025.jpg`. Keep the IDs and scene boundaries aligned with the indexed media. Use absolute paths if the folders are elsewhere on the laptop.
+1. Copy `.env.example` to `.env`. Set `VIDEO_DIR` to the folder containing files such as `00001.mp4` and `FRAMES_DIR` to the folder containing files such as `00001/shot_001_f0025.jpg`. Set `SCENES_DIR` and `FPS_DATA_PATH` to the matching shot boundaries and frame-rate JSON. Flask resolves these paths relative to the repository root and also accepts absolute paths.
 2. Start the existing Qdrant server with its original storage if it has both collections. If it is on the same laptop, use `QDRANT_URL=http://127.0.0.1:6333`. Check the collection names with `curl http://127.0.0.1:6333/collections` or open that URL in a browser. The defaults are `v3c_keyframes` and `v3c_text`.
 3. If setting up a new Python environment, run these commands on macOS or Linux from the repository root.
 
@@ -68,6 +68,24 @@ create shot descriptions and index into separate Qdrant collections. The
 existing scene detection and description scripts still need their input paths
 set for the new dataset. PySceneDetect is used for scene detection, Ollama
 for description generation, and FFmpeg for optional transcoding.
+
+### Run the IACC.3 demo
+
+For the prepared IACC.3 dataset, set these values in `.env`:
+
+```dotenv
+QDRANT_URL=http://127.0.0.1:6333
+QDRANT_COLLECTION=iacc3_keyframes
+QDRANT_TEXT_COLLECTION=iacc3_text
+VIDEO_DIR=iacc3_silent
+FRAMES_DIR=iacc3_frames
+SCENES_DIR=iacc3_scenes
+FPS_DATA_PATH=iacc3_fps.json
+KEYFRAME_DIR=iacc3_frames
+TEXT_METADATA_PATH=iacc3_metadata.jsonl
+```
+
+Start Flask from the repository root with `.venv/bin/python server.py`.
 
 ### When to use Tailscale
 

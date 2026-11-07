@@ -74,10 +74,11 @@ def find_active_task(preferred_eval_id=None):
 
 # Routes
 # Load FPS data once at startup
-with open(PROJECT_DIR / "fps_data.json") as f:
+FPS_DATA_PATH = PROJECT_DIR / os.getenv("FPS_DATA_PATH", "fps_data.json")
+with FPS_DATA_PATH.open(encoding="utf-8") as f:
     FPS_DATA = json.load(f)
 
-SCENES_DIR = Path(os.getenv("SCENES_DIR", PROJECT_DIR / "Scenes"))
+SCENES_DIR = PROJECT_DIR / os.getenv("SCENES_DIR", "Scenes")
 
 def get_shot_times(video_id, shot_id, fps):
     scene_file = SCENES_DIR / f"{video_id}.mp4.scenes.txt"
@@ -165,7 +166,7 @@ def api_search():
         "text": text_results,
     })
 
-VIDEO_DIR = Path(os.getenv("VIDEO_DIR", PROJECT_DIR / "V3C1_200"))
+VIDEO_DIR = PROJECT_DIR / os.getenv("VIDEO_DIR", "V3C1_200")
 @app.route("/stream_video")
 def stream_video():
     """ Show the video in the video display field of the GUI """
@@ -177,7 +178,7 @@ def stream_video():
 
     return send_file(str(video_path), mimetype="video/mp4")
 
-FRAMES_DIR = Path(os.getenv("FRAMES_DIR", PROJECT_DIR / "extracted_frames"))
+FRAMES_DIR = PROJECT_DIR / os.getenv("FRAMES_DIR", "extracted_frames")
 
 @app.route("/frame")
 def serve_frame():
