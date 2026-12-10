@@ -7,8 +7,8 @@ For each image it stores a point in Qdrant with:
 
 Paths/config come from the .env file in the project root:
 
-    KEYFRAME_DIR=C:\\Users\\biskvitka\\dev\\keyframes\\extracted_frames
-    QDRANT_URL=http://127.0.0.1:6333          # or the tailscale IP from another machine
+    KEYFRAME_DIR=extracted_frames
+    QDRANT_URL=http://127.0.0.1:6333
 """
 
 import os
@@ -23,18 +23,19 @@ from transformers import AutoModel, AutoProcessor
 from qdrant_client import QdrantClient
 from qdrant_client.models import PointStruct
 
-load_dotenv()
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(PROJECT_DIR / ".env")
 
-KEYFRAME_DIR = Path(os.environ["KEYFRAME_DIR"])
+KEYFRAME_DIR = PROJECT_DIR / os.getenv("KEYFRAME_DIR", "extracted_frames")
 QDRANT_URL = os.getenv("QDRANT_URL", "http://127.0.0.1:6333")
 COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "v3c_keyframes")
-MODEL_NAME = "google/siglip-so400m-patch14-384"  # 1152-dim
+MODEL_NAME = "google/siglip-so400m-patch14-384"
 
-BATCH_SIZE = 32  # images embedded per GPU batch
-UPSERT_BATCH = 64  # points sent to Qdrant per request
+BATCH_SIZE = 32
+UPSERT_BATCH = 64
 
 FNAME_RE = re.compile(r"shot_(\d+)_f(\d+)\.jpg$", re.IGNORECASE)
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def load_model():

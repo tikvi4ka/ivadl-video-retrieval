@@ -5,11 +5,12 @@ import tempfile
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(dotenv_path=Path(__file__).resolve().parents[1] / '.env', override=True)
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(dotenv_path=PROJECT_DIR / ".env", override=True)
 
-FFMPEG_PATH      = os.getenv("FFMPEG_PATH")
-VIDEO_ZIP        = os.getenv("VIDEO_DIR")          
-TRANSCODED_DIR   = Path(os.getenv("TRANSCODED_DIR"))  #add this to .env !
+FFMPEG_PATH = os.getenv("FFMPEG_PATH", "ffmpeg")
+VIDEO_ZIP = os.getenv("VIDEO_ZIP_PATH") or os.getenv("VIDEO_DIR", "")
+TRANSCODED_DIR = PROJECT_DIR / os.getenv("TRANSCODED_DIR", "videos_small")
 
 
 
@@ -19,9 +20,9 @@ def transcode_video(input_path, output_path):
         FFMPEG_PATH,
         "-y",
         "-i", str(input_path),
-        "-vf", "scale=-2:480",   # 480p
+        "-vf", "scale=-2:480",
         "-c:v", "libx264",
-        "-crf", "28",            # quality (18=great, 28=decent, fine for browsing)
+        "-crf", "28",
         "-preset", "fast",
         "-c:a", "aac",
         "-b:a", "128k",
@@ -36,6 +37,10 @@ def already_transcoded():
 
 
 def main():
+    if not VIDEO_ZIP or not Path(VIDEO_ZIP).is_file():
+        print(f"Error: VIDEO_ZIP_PATH does not point to a zip file: '{VIDEO_ZIP}'")
+        return
+
     TRANSCODED_DIR.mkdir(parents=True, exist_ok=True)
     done = already_transcoded()
     print(f"Already transcoded: {len(done)} videos")
@@ -45,7 +50,7 @@ def main():
         total = len(video_files)
 
         for idx, video_name in enumerate(video_files):
-            video_id = Path(video_name).stem   #e.g. "00001"
+            video_id = Path(video_name).stem
 
             if video_id in done:
                 print(f"[{idx+1}/{total}] Skipping {video_id} (already done)")

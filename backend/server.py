@@ -24,11 +24,10 @@ from .dres import dres_client
 
 
 app = Flask(__name__)
-CORS(app)  # Allow the HTML pages to call this API
+CORS(app)
 
-# DRES session state
 _dres_token = None
-_active_eval_id = None   # the eval that currently has a live task
+_active_eval_id = None
 
 
 def ensure_dres_token():
@@ -72,13 +71,20 @@ def find_active_task(preferred_eval_id=None):
             return eid, task
     return None, {"type": "NONE"}
 
-# Routes
-# Load FPS data once at startup
 FPS_DATA_PATH = PROJECT_DIR / os.getenv("FPS_DATA_PATH", "fps_data.json")
-with FPS_DATA_PATH.open(encoding="utf-8") as f:
-    FPS_DATA = json.load(f)
+FPS_DATA = (
+    json.loads(FPS_DATA_PATH.read_text(encoding="utf-8"))
+    if FPS_DATA_PATH.is_file()
+    else {}
+)
 
 SCENES_DIR = PROJECT_DIR / os.getenv("SCENES_DIR", "Scenes")
+
+
+def _resolve_within(base_dir: Path, *parts: str) -> Path | None:
+    base = base_dir.resolve()
+    target = base.joinpath(*parts).resolve()
+    return target if target.is_relative_to(base) else None
 
 def get_shot_times(video_id, shot_id, fps):
     scene_file = SCENES_DIR / f"{video_id}.mp4.scenes.txt"
@@ -99,7 +105,7 @@ def get_shot_times(video_id, shot_id, fps):
 @app.route("/api/task", methods=["GET"])
 def get_task():
     try:
-        preferred = request.args.get("eval_id")   # optional
+        preferred = request.args.get("eval_id")
         eid, task_info = find_active_task(preferred)
 
         question = (
@@ -116,8 +122,6 @@ def get_task():
 
 @app.route("/api/vqa_suggest", methods=["POST"])
 def api_vqa_suggest():
-
-    #Take the VQA question, run search + vision model, return a SUGGESTED answer then we confirm if we want it
     data = request.get_json(force=True) or {}
     question = (data.get("question") or "").strip()
     if not question:
@@ -153,11 +157,8 @@ def api_search():
         visual_results = enrich(visual_search(query, limit=limit))
         text_results = enrich(text_search(query, limit=limit))
     except Exception as e:
-        #return jsonify({"error": str(e)}), 500
-        # In case of an error show details
-        import traceback
         traceback.print_exc()
-        return jsonify({"error": str(e), "details": traceback.format_exc()}), 500
+        return jsonify({"error": str(e)}), 500
 
     return jsonify({
         "query": query,
@@ -171,8 +172,12 @@ VIDEO_DIR = PROJECT_DIR / os.getenv("VIDEO_DIR", "V3C1_200")
 def stream_video():
     """ Show the video in the video display field of the GUI """
     video_id = request.args.get("video_id")
-    video_path = VIDEO_DIR / f"{video_id}.mp4"
+    if not video_id:
+        abort(400, description="Missing video_id parameter")
 
+    video_path = _resolve_within(VIDEO_DIR, f"{video_id}.mp4")
+    if video_path is None:
+        abort(400, description="Invalid video_id parameter")
     if not video_path.is_file():
         abort(404, description="Video file not found locally")
 
@@ -190,7 +195,11 @@ def serve_frame():
     if not video_id or not shot_id or not frame_number or shot_id == "null" or frame_number == "null":
         abort(400, description="Invalid or missing parameters")
     try:
-        path = FRAMES_DIR / video_id / f"shot_{int(shot_id):03d}_f{int(frame_number):04d}.jpg"
+        path = _resolve_within(
+            FRAMES_DIR, video_id, f"shot_{int(shot_id):03d}_f{int(frame_number):04d}.jpg"
+        )
+        if path is None:
+            abort(400, description="Invalid frame path")
         if not path.is_file():
             abort(404)
         return send_file(str(path), mimetype="image/jpeg")
@@ -199,12 +208,16 @@ def serve_frame():
 
 @app.route("/keyframe")
 def serve_keyframe():
-    # Reconstruct the path from Windows Qdrant path so it works on mac
+    # Reconstruct keyframe path from Windows-style Qdrant payloads.
     raw = request.args.get("path", "")
     parts = Path(raw.replace("\\", "/")).parts
+    if len(parts) < 2:
+        abort(400, description="Invalid keyframe path")
     video_id = parts[-2]
     filename = parts[-1]
-    path = FRAMES_DIR / video_id / filename
+    path = _resolve_within(FRAMES_DIR, video_id, filename)
+    if path is None:
+        abort(400, description="Invalid keyframe path")
     if not path.is_file():
         abort(404)
     return send_file(str(path), mimetype="image/jpeg")
@@ -273,7 +286,10 @@ def api_dres_status():
 
 
 def main():
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    host = os.getenv("FLASK_HOST", "127.0.0.1")
+    port = int(os.getenv("FLASK_PORT", "5000"))
+    debug = os.getenv("FLASK_DEBUG", "false").lower() in ("1", "true", "yes")
+    app.run(host=host, port=port, debug=debug)
 
 
 if __name__ == "__main__":

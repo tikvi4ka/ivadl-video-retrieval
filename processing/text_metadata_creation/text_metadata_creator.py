@@ -1,7 +1,12 @@
 import os
 import json
 import re
+from pathlib import Path
 import ollama
+from dotenv import load_dotenv
+
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_DIR / ".env")
 
 def parse_filename(filename):
     """Extracts shot ID (001) and frame ID (0025)"""
@@ -21,7 +26,6 @@ def clean_llm_json(response_text):
         
     parsed_json = json.loads(match.group(0))
     
-    # Check that ALL 7 required keys exist and are not empty
     required_keys = [
         "part_1_desc", "part_2_desc", "part_3_desc", 
         "scene_description", "action", "objects", "setting"
@@ -73,7 +77,6 @@ def process_video_directory(frames_dir, scenes_dir, fps_data, output_file):
                 frames = sorted(shots[s_id])
                 img_paths = [os.path.join(video_path, f[1]) for f in frames]
                 
-                # Math for DRES
                 if (s_id - 1) < len(true_boundaries):
                     start_frame, end_frame = true_boundaries[s_id - 1]
                 else:
@@ -82,7 +85,6 @@ def process_video_directory(frames_dir, scenes_dir, fps_data, output_file):
                 
                 print(f"  📸 Shot {s_id:03d} (Frames {start_frame}-{end_frame}) | Generating... ", end="", flush=True)
                 
-                # UNIVERSAL, DATASET-AGNOSTIC PROMPT
                 prompt = f"""
                 You are a highly literal, objective video annotator. Analyze these three sequential frames from a video clip (Start, Middle, End).
                 
@@ -106,35 +108,29 @@ def process_video_directory(frames_dir, scenes_dir, fps_data, output_file):
                 }}
                 """
                 
-                # --- THE 10-STRIKE RETRY LOOP ---
                 max_retries = 10
                 success = False
                 metadata = {}
-                
+
                 for attempt in range(max_retries):
                     try:
-                        # Call LLaVA (Forced JSON mode)
                         response = ollama.chat(model='llava', format='json', messages=[
                             {'role': 'user', 'content': prompt, 'images': img_paths}
                         ])
-                        
-                        # Try to clean and validate it. If this fails, it jumps to 'except'
+
                         metadata = clean_llm_json(response['message']['content'])
-                        
-                        # If we reach this line, it worked perfectly!
+
                         if attempt == 0:
                             print("✅ Success!")
                         else:
                             print(f"✅ Success on retry {attempt + 1}!")
-                            
+
                         success = True
-                        break # Break out of the retry loop
-                        
+                        break
+
                     except Exception as e:
-                        # Erase the current terminal line and print the retry warning
                         print(f"\r  📸 Shot {s_id:03d} | ⚠️ Attempt {attempt + 1} failed ({e}). Retrying... ", end="", flush=True)
-                
-                # If all 10 attempts failed, use a safe empty fallback so the script doesn't crash
+
                 if not success:
                     print("\n     ❌ All retries failed. Using empty fallback.")
                     metadata = {
@@ -146,20 +142,17 @@ def process_video_directory(frames_dir, scenes_dir, fps_data, output_file):
                         "objects": "unknown",
                         "setting": "unknown"
                     }
-                
-                # --- CALCULATE MILLISECONDS FOR OVERALL SHOT AND 3 SUB-PARTS ---
+
                 start_ms = int((start_frame / fps) * 1000)
                 end_ms = int((end_frame / fps) * 1000)
-                
-                # Math: Split the length of the scene into strict thirds
+
                 scene_length_frames = end_frame - start_frame
                 p1_end_frame = start_frame + (scene_length_frames / 3.0)
                 p2_end_frame = start_frame + (2.0 * scene_length_frames / 3.0)
-                
+
                 part_1_end_ms = int((p1_end_frame / fps) * 1000)
                 part_2_end_ms = int((p2_end_frame / fps) * 1000)
 
-                # Package final output and save
                 final_payload = {
                     "video_id": video_id,
                     "shot_id": f"{s_id:03d}",
@@ -179,15 +172,15 @@ def process_video_directory(frames_dir, scenes_dir, fps_data, output_file):
     print("\n🎉 ALL VIDEOS PROCESSED! Database generation complete!")
 
 if __name__ == "__main__":
-    FRAMES_DIRECTORY = "./extracted_frames" 
-    SCENES_DIRECTORY = r"V3C1_200/scenes_v3c1_200" 
-    FPS_JSON_FILE = "fps_data.json"
-    OUTPUT_JSONL_FILE = "text_metadata.jsonl"
-    
-    if not os.path.exists(FPS_JSON_FILE):
+    FRAMES_DIRECTORY = PROJECT_DIR / os.getenv("FRAMES_DIR", "extracted_frames")
+    SCENES_DIRECTORY = PROJECT_DIR / os.getenv("SCENES_DIR", "Scenes")
+    FPS_JSON_FILE = PROJECT_DIR / os.getenv("FPS_DATA_PATH", "fps_data.json")
+    OUTPUT_JSONL_FILE = PROJECT_DIR / os.getenv("TEXT_METADATA_PATH", "text_metadata.jsonl")
+
+    if not FPS_JSON_FILE.is_file():
         print(f"❌ Error: Cannot find '{FPS_JSON_FILE}'.")
     else:
-        with open(FPS_JSON_FILE, 'r') as f:
+        with open(FPS_JSON_FILE, 'r', encoding='utf-8') as f:
             video_fps_data = json.load(f)
-            
+
         process_video_directory(FRAMES_DIRECTORY, SCENES_DIRECTORY, video_fps_data, OUTPUT_JSONL_FILE)

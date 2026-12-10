@@ -34,7 +34,7 @@ TEXT_COLLECTION = os.getenv("QDRANT_TEXT_COLLECTION", "v3c_text")
 SIGLIP_MODEL = "google/siglip-so400m-patch14-384"
 TEXT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 _siglip = AutoModel.from_pretrained(SIGLIP_MODEL).to(device).eval()
 _processor = AutoProcessor.from_pretrained(SIGLIP_MODEL)
@@ -80,7 +80,6 @@ def _representative_keyframe(video_id: str, shot_id: int):
     return None, None
 
 def visual_search(query: str, limit: int = 10):
-    #Search keyframe image embeddings
     hits = _client.query_points(
         collection_name=IMAGE_COLLECTION,
         query=_embed_query_visual(query),
@@ -90,7 +89,6 @@ def visual_search(query: str, limit: int = 10):
 
 
 def text_search(query: str, limit: int = 10):
-    #Search shot-description embeddings
     hits = _client.query_points(
         collection_name=TEXT_COLLECTION,
         query=_embed_query_text(query),
@@ -110,7 +108,6 @@ def text_search(query: str, limit: int = 10):
     return results
 
 
-#existing callers that import `search` still work.
 def search(query: str, limit: int = 10):
     return visual_search(query, limit)
 

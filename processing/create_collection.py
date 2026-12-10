@@ -13,23 +13,15 @@ from dotenv import load_dotenv
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PayloadSchemaType
 
-# Config
-
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 QDRANT_URL = os.getenv("QDRANT_URL", "http://127.0.0.1:6333")
 COLLECTION_NAME = os.getenv("QDRANT_COLLECTION", "v3c_keyframes")
 
-# SigLIP so400m-patch14-384 -> 1152,  Base SigLIP -> 768, CLIP ViT-L/14 -> 768
+# SigLIP so400m-patch14-384 -> 1152, base SigLIP / CLIP ViT-L/14 -> 768
 VECTOR_SIZE = 1152
-
-#standard choice for CLIP/SigLIP
 DISTANCE = Distance.COSINE
-
-# True to delete and rebuild the collection from scratch (wipes vectors!).
 RECREATE = False
-
-#Setup
 
 client = QdrantClient(url=QDRANT_URL)
 
@@ -57,8 +49,6 @@ def main():
         vectors_config=VectorParams(size=VECTOR_SIZE, distance=DISTANCE),
     )
 
-    # Payload indexes -> faster filtering (e.g. "only shots from video X").
-    # Each point's payload will carry the fields below.
     client.create_payload_index(
         collection_name=COLLECTION_NAME,
         field_name="video_id",

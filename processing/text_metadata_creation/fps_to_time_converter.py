@@ -1,35 +1,34 @@
 import os
 import json
+from pathlib import Path
 import cv2
+from dotenv import load_dotenv
+
+PROJECT_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(PROJECT_DIR / ".env")
 
 def extract_fps_from_videos(video_dir, output_file):
     fps_data = {}
     
-    # Check if the directory exists
     if not os.path.exists(video_dir):
         print(f"Error: The directory '{video_dir}' does not exist.")
         return
 
-    # Get a list of all mp4 files in the directory
     video_files = [f for f in os.listdir(video_dir) if f.endswith('.mp4')]
     total_videos = len(video_files)
-    
+
     print(f"Found {total_videos} videos. Starting extraction...")
 
     for idx, filename in enumerate(video_files, 1):
         filepath = os.path.join(video_dir, filename)
-        
-        # The video ID is the filename without the .mp4 extension (e.g., "00001")
         video_id = os.path.splitext(filename)[0]
-        
-        # Open the video file with OpenCV
+
         cap = cv2.VideoCapture(filepath)
-        
+
         if not cap.isOpened():
             print(f"Warning: Could not open {filename}. Skipping...")
             continue
-            
-        # Extract the FPS
+
         fps = cap.get(cv2.CAP_PROP_FPS)
         fps_data[video_id] = fps
         
@@ -43,6 +42,6 @@ def extract_fps_from_videos(video_dir, output_file):
     print(f"\nSuccess! FPS data for {len(fps_data)} videos saved to '{output_file}'.")
 
 if __name__ == "__main__":
-    VIDEO_DIRECTORY = r"V3C1_200" 
-    OUTPUT_FILE = "fps_data.json"   
+    VIDEO_DIRECTORY = PROJECT_DIR / os.getenv("VIDEO_DIR", "V3C1_200")
+    OUTPUT_FILE = PROJECT_DIR / os.getenv("FPS_DATA_PATH", "fps_data.json")
     extract_fps_from_videos(VIDEO_DIRECTORY, OUTPUT_FILE)

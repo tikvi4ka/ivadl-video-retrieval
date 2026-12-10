@@ -1,5 +1,10 @@
 import os
+from pathlib import Path
+from dotenv import load_dotenv
 from scenedetect import detect, ContentDetector
+
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(PROJECT_DIR / ".env")
 
 def merge_short_scenes(scenes, min_frames):
     """
@@ -10,38 +15,32 @@ def merge_short_scenes(scenes, min_frames):
         return []
         
     while True:
-        # Find the absolute shortest scene in the current list
         shortest_idx = -1
         shortest_duration = float('inf')
-        
+
         for i, (start, end) in enumerate(scenes):
             duration = end - start + 1
             if duration < shortest_duration:
                 shortest_duration = duration
                 shortest_idx = i
-                
-        # If the shortest scene is long enough (or only 1 scene left), we are done!
+
         if shortest_duration >= min_frames or len(scenes) <= 1:
             break
-            
+
         idx = shortest_idx
-        
-        # Find the durations of the left and right neighbors
+
         left_dur = float('inf')
         if idx > 0:
             left_dur = scenes[idx-1][1] - scenes[idx-1][0] + 1
-            
+
         right_dur = float('inf')
         if idx < len(scenes) - 1:
             right_dur = scenes[idx+1][1] - scenes[idx+1][0] + 1
-            
-        # Absorb the short scene into the shorter neighbor
+
         if left_dur < right_dur:
-            # Merge into the left scene
             scenes[idx-1][1] = scenes[idx][1]
             scenes.pop(idx)
         else:
-            # Merge into the right scene
             scenes[idx][1] = scenes[idx+1][1]
             scenes.pop(idx+1)
             
@@ -66,12 +65,10 @@ def segment_videos(video_list, video_dir, output_dir, threshold=27.0, min_frames
         
         scene_list = detect(video_path, ContentDetector(threshold=threshold))
         
-        # Exract the start and end frames for each detected scene
         raw_scenes = []
         for scene in scene_list:
             raw_scenes.append([scene[0].get_frames(), scene[1].get_frames() - 1])
-            
-        # -Merge short scenes
+
         cleaned_scenes = merge_short_scenes(raw_scenes, min_frames)
         
         output_file = os.path.join(output_dir, f"{video_name}.scenes.txt")
@@ -83,10 +80,8 @@ def segment_videos(video_list, video_dir, output_dir, threshold=27.0, min_frames
         print(f"  ✅ Cleaned and saved {len(cleaned_scenes)} perfect scenes to {output_file}")
 
 if __name__ == "__main__":
-    
-    # --- CONFIGURATION ---
-    VIDEO_DIRECTORY = r"V3C1_200" 
-    OUTPUT_DIRECTORY = "./new_perfect_scenes"
+    VIDEO_DIRECTORY = PROJECT_DIR / os.getenv("VIDEO_DIR", "V3C1_200")
+    OUTPUT_DIRECTORY = PROJECT_DIR / os.getenv("SCENES_OUTPUT_DIR", "new_scenes")
     
     VIDEOS_TO_FIX = [
             "00022.mp4",
@@ -131,12 +126,7 @@ if __name__ == "__main__":
             "00204.mp4",
     ]
     
-    # Threshold to determine how strict the semantic split is
     DETECTION_SENSITIVITY = 10
-    
-    # Absolute minimum scene length in frames. 
-    # Example: At 25fps, a value of 50 means no scene can be shorter than 2 seconds.
-    # Any micro-cut shorter than this will be seamlessly absorbed.
     MIN_SCENE_FRAMES = 50 
     
     segment_videos(VIDEOS_TO_FIX, VIDEO_DIRECTORY, OUTPUT_DIRECTORY, threshold=DETECTION_SENSITIVITY, min_frames=MIN_SCENE_FRAMES)

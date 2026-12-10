@@ -2,8 +2,8 @@
 Embeds the per-shot text descriptions into a dedicated Qdrant collection using a sentence-transformers model.
 
 Config from .env:
-    TEXT_METADATA_PATH=.../text_metadata.jsonl
-    QDRANT_URL=http://100.76.23.58:6333
+    TEXT_METADATA_PATH=text_metadata.jsonl
+    QDRANT_URL=http://127.0.0.1:6333
     QDRANT_TEXT_COLLECTION=v3c_text
 """
 
@@ -16,13 +16,13 @@ from sentence_transformers import SentenceTransformer
 from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, VectorParams, PointStruct
 
-load_dotenv()
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(PROJECT_DIR / ".env")
 
-METADATA_PATH = Path(os.environ["TEXT_METADATA_PATH"])
+METADATA_PATH = PROJECT_DIR / os.getenv("TEXT_METADATA_PATH", "text_metadata.jsonl")
 QDRANT_URL = os.getenv("QDRANT_URL", "http://127.0.0.1:6333")
 TEXT_COLLECTION = os.getenv("QDRANT_TEXT_COLLECTION", "v3c_text")
 
-# Strong, compact text-embedding model. 384-dim, handles long queries well.
 TEXT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
 VECTOR_SIZE = 384
 
@@ -30,7 +30,6 @@ BATCH = 256
 
 
 def build_search_text(meta: dict) -> str:
-    #Combine the descriptive fields into one string to embed
     parts = [
         meta.get("scene_description", ""),
         meta.get("part_1_desc", ""),
@@ -60,7 +59,6 @@ def main():
             vectors_config=VectorParams(size=VECTOR_SIZE, distance=Distance.COSINE),
         )
 
-    #read all shots
     rows = []
     with open(METADATA_PATH, "r", encoding="utf-8") as f:
         for line in f:
@@ -69,7 +67,6 @@ def main():
                 rows.append(json.loads(line))
     print(f"Loaded {len(rows)} shot descriptions.")
 
-    #embed in batches
     for start in range(0, len(rows), BATCH):
         chunk = rows[start:start + BATCH]
         texts = [build_search_text(r["metadata"]) for r in chunk]

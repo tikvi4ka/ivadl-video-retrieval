@@ -7,7 +7,6 @@ import os
 import requests
 from dotenv import load_dotenv
 
-# Load DRES_USER, DRES_PASSWORD, DRES_BASE_URL from the .env file.
 load_dotenv()
 
 BASE_URL = os.getenv("DRES_BASE_URL", "https://vbs.videobrowsing.org")
@@ -29,16 +28,10 @@ def login():
 
     print(f"Logging in to {url} as '{USER}'...")
     response = requests.post(url, json=payload)
-
-    # error if the request failed (wrong password, server down, etc.)
     response.raise_for_status()
 
     data = response.json()
-    print("Login response:", data)
-
-    # use the session token to stay authenticated
     session_token = data.get("sessionId")
-    print("Session token:", session_token)
 
     return session_token
 
@@ -50,7 +43,6 @@ def list_evaluations(session_token):
     """
     url = f"{BASE_URL}/api/v2/client/evaluation/list"
 
-    # session token in as query param
     params = {"session": session_token}
 
     print(f"\nFetching evaluation list from {url}...")
@@ -64,9 +56,6 @@ def list_evaluations(session_token):
 
 
 def get_evaluation_id(session_token, name_contains="IVADL"):
-
-    #find the eval to submit to
-
     evals = list_evaluations(session_token)
     for ev in evals:
         if name_contains.lower() in ev["name"].lower():
@@ -85,7 +74,7 @@ def get_current_task(session_token, evaluation_id):
 
     response = requests.get(url, params=params)
 
-    # No active task -> DRES returns 404 or empty. Treat that as NONE.
+    # DRES returns 404 or empty when no task is active.
     if response.status_code == 404 or not response.text.strip():
         return {"type": "NONE"}
 
@@ -96,7 +85,6 @@ def get_current_task(session_token, evaluation_id):
     except Exception:
         return {"type": "NONE"}
 
-    # Normalize a "type" field the GUI can read (KIS vs VQA)
     task_group = (data.get("taskGroup") or "").upper()
     task_type_raw = (data.get("taskType") or "")
     if "VQA" in task_group or "Question" in task_type_raw:
@@ -121,15 +109,14 @@ def submit(session_token, evaluation_id, video_id, start_ms, end_ms=None):
     url = f"{BASE_URL}/api/v2/submit/{evaluation_id}"
     params = {"session": session_token}
 
-    #  a single answer set with one answer
     body = {
         "answerSets": [
             {
                 "answers": [
                     {
-                        "mediaItemName": video_id,  # filename without extension
-                        "start": start_ms,  # ms
-                        "end": end_ms,  # ms
+                        "mediaItemName": video_id,
+                        "start": start_ms,
+                        "end": end_ms,
                     }
                 ]
             }
@@ -152,7 +139,6 @@ def submit_vqa(session_token, evaluation_id, answer_text):
     url = f"{BASE_URL}/api/v2/submit/{evaluation_id}"
     params = {"session": session_token}
 
-    # VQA uses a "text" based answer format
     body = {
         "answerSets": [
             {

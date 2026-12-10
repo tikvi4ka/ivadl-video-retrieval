@@ -16,9 +16,11 @@ from qdrant_client.models import (
     PointStruct, Filter, FieldCondition, MatchValue,
 )
 
-load_dotenv()
+PROJECT_DIR = Path(__file__).resolve().parents[1]
+load_dotenv(PROJECT_DIR / ".env")
 
-NEW_DIR = Path(os.environ["NEW_KEYFRAME_DIR"])
+NEW_KEYFRAME_DIR = os.getenv("NEW_KEYFRAME_DIR", "")
+NEW_DIR = PROJECT_DIR / NEW_KEYFRAME_DIR if NEW_KEYFRAME_DIR else None
 QDRANT_URL = os.getenv("QDRANT_URL", "http://127.0.0.1:6333")
 COLLECTION = os.getenv("QDRANT_COLLECTION", "v3c_keyframes")
 MODEL_NAME = "google/siglip-so400m-patch14-384"
@@ -26,7 +28,6 @@ MODEL_NAME = "google/siglip-so400m-patch14-384"
 BATCH_SIZE = 32
 UPSERT_BATCH = 64
 
-# the 39 vids
 TARGET_VIDEOS = [
     "00009", "00014", "00021", "00022", "00024", "00025", "00029", "00045",
     "00054", "00057", "00062", "00067", "00070", "00074", "00075", "00081",
@@ -36,7 +37,7 @@ TARGET_VIDEOS = [
 ]
 
 FNAME_RE = re.compile(r"shot_(\d+)_f(\d+)\.jpg$", re.IGNORECASE)
-device = "cuda" if torch.cuda.is_available() else "cpu"
+device = "cuda" if torch.cuda.is_available() else "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def make_point_id(video_id: str, shot_id: int, frame_number: int) -> int:
@@ -89,7 +90,7 @@ def upsert_with_retry(client, points, tries=5):
 
 
 def main():
-    if not NEW_DIR.exists():
+    if not NEW_DIR or not NEW_DIR.exists():
         print(f"ERROR: NEW_KEYFRAME_DIR does not exist: {NEW_DIR}")
         return
 
@@ -110,10 +111,8 @@ def main():
             print(f"[{vid}] no keyframes found -> skipped")
             continue
 
-        # clean slate for this video
         delete_video(client, vid)
 
-        # embed + upsert in batches
         done = 0
         buffer_points = []
         for start in range(0, len(items), BATCH_SIZE):
@@ -139,7 +138,6 @@ def main():
         if buffer_points:
             upsert_with_retry(client, buffer_points)
 
-        # verify
         cnt = client.count(
             collection_name=COLLECTION,
             count_filter=Filter(must=[
